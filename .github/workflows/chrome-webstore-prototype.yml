@@ -8,9 +8,12 @@ on:
         required: true
         default: true
         type: boolean
+      status_only:
+        description: "Verify store access with a read-only status request. Overrides other inputs."
+        default: false
+        type: boolean
       release_tag:
-        description: "Published vX.Y.Z release tag whose ZIP should be submitted."
-        required: true
+        description: "Published vX.Y.Z release tag. Leave blank for a status check."
         type: string
       publish_type:
         description: "Publish behavior after Chrome Web Store approval."
@@ -51,6 +54,7 @@ jobs:
           persist-credentials: false
 
       - name: Download and verify released Chrome ZIP
+        if: ${{ !inputs.status_only }}
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,7 +87,7 @@ jobs:
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
 
       - name: Authenticate as Chrome Web Store service account
-        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+        if: ${{ (inputs.status_only || !inputs.dry_run) && github.ref == 'refs/heads/main' }}
         id: google_auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
         with:
@@ -95,8 +99,9 @@ jobs:
           create_credentials_file: false
           export_environment_variables: false
 
-      - name: Submit to Chrome Web Store
+      - name: Check status or submit to Chrome Web Store
         env:
+          STATUS_ONLY: ${{ inputs.status_only }}
           RELEASE_ARCHIVE: ${{ steps.release.outputs.archive }}
           CHROME_WEBSTORE_DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           CHROME_WEBSTORE_UPLOAD_ONLY: ${{ inputs.upload_only && '1' || '' }}
@@ -104,4 +109,13 @@ jobs:
           CHROME_WEBSTORE_ACCESS_TOKEN: ${{ steps.google_auth.outputs.access_token }}
           CHROME_WEBSTORE_PUBLISHER_ID: ${{ secrets.CHROME_WEBSTORE_PUBLISHER_ID }}
           CHROME_WEBSTORE_EXTENSION_ID: ${{ secrets.CHROME_WEBSTORE_EXTENSION_ID }}
-        run: node scripts/submit-chrome-webstore.mjs --artifact="$RELEASE_ARCHIVE"
+        run: |
+          if [[ "$STATUS_ONLY" == true ]]; then
+            if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+              echo "::error::Run store status checks from main."
+              exit 1
+            fi
+            node scripts/submit-chrome-webstore.mjs --status-only
+          else
+            node scripts/submit-chrome-webstore.mjs --artifact="$RELEASE_ARCHIVE"
+          fi

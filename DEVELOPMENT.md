@@ -145,7 +145,7 @@ For live submissions, GitHub Actions uses a short-lived OAuth token for a dedica
 
 In **Actions → Chrome Web Store Submission → Run workflow**, select `main`, enter the published tag, and leave **dry_run** enabled for the first run. For a live run, disable **dry_run** and choose `DEFAULT_PUBLISH` to publish after Google approves the submission or `STAGED_PUBLISH` to publish later. Enable **upload_only** to upload without submitting for review.
 
-A dry run verifies the archive and previews the request without authenticating to Google. For local CLI use, the submission script also accepts the existing client ID, client secret, and refresh token as an alternative to `CHROME_WEBSTORE_ACCESS_TOKEN`.
+A dry run verifies the archive and previews the request without authenticating to Google. Enable **status_only** on `main` to verify authentication and check the store listing without a release tag or upload. For local CLI use, the submission script also accepts the existing client ID, client secret, and refresh token as an alternative to `CHROME_WEBSTORE_ACCESS_TOKEN`.
 
 Firefox Add-ons signing and submission are manual. GitHub releases contain an unsigned XPI for submission or testing. The extension build must not read `.env`.
 
