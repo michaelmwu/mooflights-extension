@@ -16,14 +16,17 @@ const artifact = await stat(artifactPath);
 if (!artifact.isFile()) throw new Error(`Chrome Web Store artifact is not a file: ${artifactPath}`);
 if (!artifactPath.endsWith(".zip")) throw new Error(`Chrome Web Store artifact must be a .zip file: ${artifactPath}`);
 
-const config = {
+const providedAccessToken = process.env.CHROME_WEBSTORE_ACCESS_TOKEN?.trim();
+const oauthConfig = {
   CHROME_WEBSTORE_CLIENT_ID: process.env.CHROME_WEBSTORE_CLIENT_ID || "",
   CHROME_WEBSTORE_CLIENT_SECRET: process.env.CHROME_WEBSTORE_CLIENT_SECRET || "",
   CHROME_WEBSTORE_REFRESH_TOKEN: process.env.CHROME_WEBSTORE_REFRESH_TOKEN || "",
+};
+const itemConfig = {
   CHROME_WEBSTORE_PUBLISHER_ID: process.env.CHROME_WEBSTORE_PUBLISHER_ID || "",
   CHROME_WEBSTORE_EXTENSION_ID: process.env.CHROME_WEBSTORE_EXTENSION_ID || "",
 };
-const missing = Object.entries(config)
+const missing = Object.entries({ ...itemConfig, ...(providedAccessToken ? {} : oauthConfig) })
   .filter(([, value]) => !value)
   .map(([key]) => key);
 
@@ -40,21 +43,22 @@ const publishPayload = {
 if (dryRun) {
   console.log(`Chrome Web Store dry run: ${basename(artifactPath)} (${artifact.size} bytes)`);
   console.log(
-    `Would upload to item: ${config.CHROME_WEBSTORE_PUBLISHER_ID || "<CHROME_WEBSTORE_PUBLISHER_ID>"}/${config.CHROME_WEBSTORE_EXTENSION_ID || "<CHROME_WEBSTORE_EXTENSION_ID>"}`,
+    `Would upload to item: ${itemConfig.CHROME_WEBSTORE_PUBLISHER_ID || "<CHROME_WEBSTORE_PUBLISHER_ID>"}/${itemConfig.CHROME_WEBSTORE_EXTENSION_ID || "<CHROME_WEBSTORE_EXTENSION_ID>"}`,
   );
   console.log(
     uploadOnly ? "Would stop after upload." : `Would publish with payload: ${JSON.stringify(publishPayload)}`,
   );
-  if (missing.length > 0) console.log(`Missing live-submit env vars: ${missing.join(", ")}`);
+
   process.exit(0);
 }
 
 if (missing.length > 0) {
-  throw new Error(`Missing Chrome Web Store env vars: ${missing.join(", ")}`);
+  const authHint = providedAccessToken ? "" : " Supply CHROME_WEBSTORE_ACCESS_TOKEN or all three OAuth settings.";
+  throw new Error(`Missing Chrome Web Store env vars: ${missing.join(", ")}.${authHint}`);
 }
 
-const itemName = `publishers/${config.CHROME_WEBSTORE_PUBLISHER_ID}/items/${config.CHROME_WEBSTORE_EXTENSION_ID}`;
-const token = await accessToken(config);
+const itemName = `publishers/${itemConfig.CHROME_WEBSTORE_PUBLISHER_ID}/items/${itemConfig.CHROME_WEBSTORE_EXTENSION_ID}`;
+const token = providedAccessToken || (await accessToken(oauthConfig));
 const upload = await uploadZip(token, itemName, artifactPath);
 const uploadState = upload.uploadState || "UPLOAD_STATE_UNSPECIFIED";
 console.log(`Chrome Web Store upload state: ${uploadState}${upload.crxVersion ? ` (${upload.crxVersion})` : ""}`);

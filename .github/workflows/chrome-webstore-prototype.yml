@@ -38,6 +38,9 @@ jobs:
     name: Verify release and submit
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
 
@@ -79,15 +82,26 @@ jobs:
           '
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
 
+      - name: Authenticate as Chrome Web Store service account
+        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+        id: google_auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.CHROME_WEBSTORE_WIF_PROVIDER }}
+          service_account: ${{ vars.CHROME_WEBSTORE_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          access_token_lifetime: 600s
+          create_credentials_file: false
+          export_environment_variables: false
+
       - name: Submit to Chrome Web Store
         env:
           RELEASE_ARCHIVE: ${{ steps.release.outputs.archive }}
           CHROME_WEBSTORE_DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           CHROME_WEBSTORE_UPLOAD_ONLY: ${{ inputs.upload_only && '1' || '' }}
           CHROME_WEBSTORE_PUBLISH_TYPE: ${{ inputs.publish_type }}
-          CHROME_WEBSTORE_CLIENT_ID: ${{ secrets.CHROME_WEBSTORE_CLIENT_ID }}
-          CHROME_WEBSTORE_CLIENT_SECRET: ${{ secrets.CHROME_WEBSTORE_CLIENT_SECRET }}
-          CHROME_WEBSTORE_REFRESH_TOKEN: ${{ secrets.CHROME_WEBSTORE_REFRESH_TOKEN }}
+          CHROME_WEBSTORE_ACCESS_TOKEN: ${{ steps.google_auth.outputs.access_token }}
           CHROME_WEBSTORE_PUBLISHER_ID: ${{ secrets.CHROME_WEBSTORE_PUBLISHER_ID }}
           CHROME_WEBSTORE_EXTENSION_ID: ${{ secrets.CHROME_WEBSTORE_EXTENSION_ID }}
         run: node scripts/submit-chrome-webstore.mjs --artifact="$RELEASE_ARCHIVE"

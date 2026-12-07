@@ -122,15 +122,30 @@ bun run release:verify
 
 - `Chrome Web Store Submission`: runs on demand for an existing published GitHub release. It downloads the release's Chrome ZIP, verifies the archive and manifest version, and defaults to a dry run.
 
-For a live submission, configure the following GitHub Actions secrets using [Google's Chrome Web Store API setup guide](https://developer.chrome.com/docs/webstore/using-api/):
+For live submissions, GitHub Actions uses a short-lived OAuth token for a dedicated Google Cloud service account:
 
-- `CHROME_WEBSTORE_CLIENT_ID`
-- `CHROME_WEBSTORE_CLIENT_SECRET`
-- `CHROME_WEBSTORE_REFRESH_TOKEN`
-- `CHROME_WEBSTORE_PUBLISHER_ID`
-- `CHROME_WEBSTORE_EXTENSION_ID`
+1. Enable the Chrome Web Store API and IAM Service Account Credentials API in Google Cloud, then link the service account email in the Chrome Web Store Developer Dashboard. The store listing must already exist. Follow [Google's service account setup guide](https://developer.chrome.com/docs/webstore/service-accounts).
+2. Set up a GitHub OIDC workload identity provider and grant the matching GitHub identity `roles/iam.workloadIdentityUser` on that service account. Restrict the provider to this repository and the submission workflow on `main`. For example, use the following provider attribute condition with GitHub's OIDC claims. Follow [Google's deployment pipeline federation guide](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines).
+
+   ```text
+   assertion.repository == 'michaelmwu/mooflights-extension' &&
+   assertion.workflow_ref == 'michaelmwu/mooflights-extension/.github/workflows/chrome-webstore-prototype.yml@refs/heads/main' &&
+   assertion.event_name == 'workflow_dispatch'
+   ```
+
+3. Set these GitHub Actions repository **variables**:
+
+   - `CHROME_WEBSTORE_WIF_PROVIDER` — full provider resource name (`projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER`).
+   - `CHROME_WEBSTORE_SERVICE_ACCOUNT` — linked Google Cloud service account email.
+
+4. Set these GitHub Actions repository **secrets** using the IDs from the Developer Dashboard:
+
+   - `CHROME_WEBSTORE_PUBLISHER_ID`
+   - `CHROME_WEBSTORE_EXTENSION_ID`
 
 In **Actions → Chrome Web Store Submission → Run workflow**, select `main`, enter the published tag, and leave **dry_run** enabled for the first run. For a live run, disable **dry_run** and choose `DEFAULT_PUBLISH` to publish after Google approves the submission or `STAGED_PUBLISH` to publish later. Enable **upload_only** to upload without submitting for review.
+
+A dry run verifies the archive and previews the request without authenticating to Google. For local CLI use, the submission script also accepts the existing client ID, client secret, and refresh token as an alternative to `CHROME_WEBSTORE_ACCESS_TOKEN`.
 
 Firefox Add-ons signing and submission are manual. GitHub releases contain an unsigned XPI for submission or testing. The extension build must not read `.env`.
 
