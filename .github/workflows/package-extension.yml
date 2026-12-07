@@ -42,6 +42,8 @@ jobs:
     name: Build release package
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      published_release: ${{ steps.release.outputs.published_release }}
     env:
       RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
 
@@ -102,6 +104,7 @@ jobs:
           if-no-files-found: error
 
       - name: Attach package to GitHub release
+        id: release
         if: env.RELEASE_TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,8 +114,11 @@ jobs:
           generated_notes="$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
             -f tag_name="${RELEASE_TAG}" \
             --jq '.body')"
-          release_notes=$'Chrome Web Store publishing and Firefox Add-ons signing are intentionally manual for now. The Firefox XPI attached here is unsigned and intended for Mozilla Add-ons submission or developer testing.\n\n'"${generated_notes}"
-          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+          release_notes=$'The Firefox XPI attached here is unsigned and intended for Mozilla Add-ons submission or developer testing.\n\n'"${generated_notes}"
+          was_already_stable=false
+          if prior_state=$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --json isDraft,isPrerelease --jq '(.isDraft or .isPrerelease) | not' 2>/dev/null); then
+            was_already_stable="$prior_state"
             edit_args=(
               "${RELEASE_TAG}"
               --repo "${GITHUB_REPOSITORY}"
@@ -129,10 +135,10 @@ jobs:
             else
               edit_args+=(--prerelease=false)
             fi
-            gh release edit "${edit_args[@]}"
             gh release upload "${RELEASE_TAG}" artifacts/mooflights-*.zip artifacts/mooflights-*.crx artifacts/mooflights-firefox-*.xpi \
               --repo "${GITHUB_REPOSITORY}" \
               --clobber
+            gh release edit "${edit_args[@]}"
           else
             args=(
               "${RELEASE_TAG}"
@@ -151,3 +157,23 @@ jobs:
             fi
             gh release create "${args[@]}"
           fi
+          if [[ "$DRAFT_RELEASE" != true && "$PRERELEASE" != true && "$was_already_stable" != true ]]; then
+            echo "published_release=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          fi
+
+  dispatch-firefox:
+    name: Queue Firefox submission after publishing the GitHub release
+    needs: package
+    if: needs.package.outputs.published_release != '' && vars.FIREFOX_ADDONS_AUTO_SUBMIT == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ needs.package.outputs.published_release }}
+    steps:
+      # Releases created with GITHUB_TOKEN do not trigger release:published workflows.
+      - name: Dispatch Firefox submission on main
+        run: |
+          gh workflow run firefox-addons.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f release_tag="$RELEASE_TAG" -f dry_run=false
