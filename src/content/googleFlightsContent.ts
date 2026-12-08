@@ -1,3 +1,5 @@
+import type { AgencyPolicy } from "../shared/otaPolicies";
+import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
 import { boundedDebounce } from "../shared/boundedDebounce";
@@ -11,6 +13,7 @@ import {
   type SearchResult,
 } from "../shared/countryComparison";
 import { routeSpecificCrossProviderSearchUrl } from "../shared/crossProviderSearch";
+import { measureFeeCoverage } from "../shared/feeCoverage";
 import { flagEmoji } from "../shared/flags";
 import {
   DEFAULT_GOOGLE_FLIGHTS_COUNTRY_CODES,
@@ -19,6 +22,7 @@ import {
   inferGoogleFlightsCurrency,
   isGoogleFlightsPanelPageUrl,
   normalizeGoogleFlightsCurrency,
+  parseBookingOption,
   parseBookingOptions as parseGoogleFlightsBookingOptions,
   parseGoogleFlightsCountryInput,
   parseGoogleFlightsMatrixSearch,
@@ -48,6 +52,7 @@ import {
   skyscannerSearchResultRows,
 } from "../shared/skyscannerBooking";
 import { DEFAULT_SETTINGS, loadSettings, mergeSettings, SETTINGS_KEY } from "../shared/storage";
+import { ticketDisclosures, visibleFareStatements } from "../shared/ticketTerms";
 import { listenForToolbarPanel } from "../shared/toolbarPanel";
 import type { AppLanguage } from "../shared/types";
 import {
@@ -135,7 +140,7 @@ const SEARCH_BADGE_TARGET_SELECTOR = "[data-moo-flights-search-badge-target]";
 const SEARCH_HIGHLIGHT_SELECTOR = "[data-moo-flights-search-highlight]";
 const SEARCH_BADGE_STYLES_ID = "moo-flights-search-badge-styles";
 const FARE_ESTIMATE_SELECTOR = "[data-moo-flights-fare-estimate]";
-const OWN_SEARCH_ANNOTATION_SELECTOR = `${FARE_PREVIEW_PORTAL_SELECTOR}, ${FARE_ESTIMATE_SELECTOR}, ${SEARCH_BADGE_SELECTOR}, #${PANEL_ID}, #${SEARCH_BADGE_STYLES_ID}`;
+const OWN_SEARCH_ANNOTATION_SELECTOR = `#${BOOKING_INSIGHT_ID}, ${FARE_PREVIEW_PORTAL_SELECTOR}, ${FARE_ESTIMATE_SELECTOR}, ${SEARCH_BADGE_SELECTOR}, #${PANEL_ID}, #${SEARCH_BADGE_STYLES_ID}`;
 const DEFAULT_PANEL_POSITION: PanelPosition = { edge: "right", ratio: 1 };
 const PANEL_EDGE_OFFSET_PX = 16;
 const GOOGLE_FLIGHTS_HEADER_HEIGHT_PX = 64;
@@ -180,6 +185,50 @@ const pendingSkyscannerMarketSearches = new Map<
     timeoutId: number;
   }
 >();
+let agencyPolicies: AgencyPolicy[] | null = null;
+let agencyPolicyState: "idle" | "loading" | "ready" | "failed" = "idle";
+
+async function requestAgencyPolicies(): Promise<void> {
+  if (agencyPolicyState === "loading" || agencyPolicyState === "ready") return;
+  agencyPolicyState = "loading";
+  const result = await safeChromeCall(() => chrome.runtime.sendMessage({ command: "loadAgencyPolicies" }), null);
+  agencyPolicies = Array.isArray(result) ? result : null;
+  agencyPolicyState = agencyPolicies ? "ready" : "failed";
+  renderInlineBookingComparison();
+}
+
+function agencyPolicyDetails(seller: string, market: string): string {
+  const policy = agencyPolicies?.find(
+    (p) => p.market === market && p.seller.toLowerCase() === seller.trim().toLowerCase(),
+  );
+  const tr = t();
+  const key = escapeHtml(JSON.stringify([market, seller]));
+
+  const published = policy?.rules.filter((rule) => rule.status === "published");
+  if (!policy || !published?.length) return "";
+  const first = published[0];
+  const feeLabel =
+    published.length === 1
+      ? tr(first.action === "change" ? "agencyChangeFee" : "agencyCancelFee", {
+          price: `${policy.currency} ${first.amount}`,
+        })
+      : tr("agencyPolicies");
+  const rules = published
+    .map((rule) => {
+      const quote = `${policy.currency} ${rule.amount} / ${rule.unit}${rule.maxPerBooking !== undefined ? ` (max ${policy.currency} ${rule.maxPerBooking} / booking)` : ""}`;
+      return `<div class="rule"><span class="rule-action">${escapeHtml(tr(rule.action === "change" ? "feeChange" : "feeCancel"))}</span><strong>${escapeHtml(quote)}</strong><small>${escapeHtml(rule.scope)}</small></div>`;
+    })
+    .join("");
+  const links = policy.sources
+    .map(
+      (url, i) =>
+        `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(new URL(url).hostname)}">${escapeHtml(tr("feeSource"))}${policy.sources.length > 1 ? ` ${i + 1}` : ""}</a>`,
+    )
+    .join(" · ");
+  const body = `${rules}<small class="fee-sources">${links}</small>`;
+  return `<details class="fee" data-key="fee:${key}"><summary aria-label="${escapeHtml(tr("agencyPolicies"))} · ${escapeHtml(seller)}">${escapeHtml(feeLabel)}</summary><div class="fee-body">${body}</div></details>`;
+}
+
 const panelUi = loadPanelUiState();
 
 const state: CompareState = {
@@ -214,6 +263,11 @@ let currentTickSnapshot: SearchPageSnapshot | undefined;
 let comparisonWatchdogMode: "booking" | "search" = "booking";
 const comparisonWatchdog = createProgressWatchdog(120_000, (requestId) => {
   if (!state.comparing || state.comparingRequestId !== requestId) return;
+  const site = isCurrentSkyscannerPage() ? "skyscanner" : "google-flights";
+  sendRuntimeMessage({
+    command: "recordUsageEvent",
+    usageSignal: { eventName: "comparison.stalled", surface: `${site}-${comparisonWatchdogMode}` },
+  });
   sendRuntimeMessage({ command: "cancelGoogleFlightsComparison", requestId });
   const payload = { requestId, ok: false, error: t()("countryComparisonFailed") };
   if (comparisonWatchdogMode === "search") applyGoogleFlightsSearchComplete(payload);
@@ -1036,15 +1090,27 @@ function installPanel(): void {
 function installObserver(): void {
   const schedule = boundedDebounce(scheduleRender, 250, 1000);
   const observer = new MutationObserver((mutations) => {
-    if (mutations.every(isOwnSearchAnnotationMutation)) return;
+    if (
+      mutations.every(
+        (mutation) =>
+          isOwnSearchAnnotationMutation(mutation) ||
+          ((mutation.type === "characterData" ||
+            (mutation.type === "attributes" && mutation.attributeName !== "data-travelimpactmodelwebsiteurl")) &&
+            !(mutation.target instanceof Element ? mutation.target : mutation.target.parentElement)?.closest(
+              ".gN1nAc",
+            )),
+      )
+    )
+      return;
     invalidateInferredCurrencyCache();
     schedule();
   });
   observer.observe(document.documentElement, {
     childList: true,
     subtree: true,
+    characterData: true,
     attributes: true,
-    attributeFilter: ["data-travelimpactmodelwebsiteurl"],
+    attributeFilter: ["data-travelimpactmodelwebsiteurl", "hidden", "aria-hidden"],
   });
   installNavigationObserver(schedule);
   window.addEventListener("focus", schedule);
@@ -1127,6 +1193,7 @@ function scheduleRenderTick(): void {
   if (mode === "search") currentTickSnapshot = currentSearchSnapshot();
   const pageKey = currentPanelPageKey(mode);
   const cacheKey = currentPanelComparisonCacheKey(mode);
+  if (!pageKey || mode !== "booking") removeBookingInsight();
   const pageKeyChanged = state.pageKey !== pageKey;
   if (pageKey) {
     transientEmptyPageKeyStartedAt = 0;
@@ -1289,6 +1356,7 @@ function scheduleRenderTick(): void {
   }
 
   if (!pageKeyChanged && state.baselineSignature === baselineSignature) {
+    renderInlineBookingComparison();
     applySearchBadges();
     applyHistoricalFareEstimates();
     applyRequestedSearchHighlight(searchBaseline);
@@ -1473,9 +1541,151 @@ function render(snapshot?: SearchPageSnapshot): void {
   else if (!previousSnapshot && currentRenderPanelMode() === "search") currentTickSnapshot = currentSearchSnapshot();
   try {
     renderPanel();
+    renderInlineBookingComparison();
   } finally {
     currentTickSnapshot = previousSnapshot;
   }
+}
+
+function renderInlineBookingComparison(): void {
+  if (
+    isCurrentSkyscannerPage() ||
+    location.pathname !== "/travel/flights/booking" ||
+    shouldHidePanel() ||
+    !state.pageKey ||
+    state.pageKey !== currentBookingPageKey()
+  ) {
+    removeBookingInsight();
+    return;
+  }
+  const translate = t();
+  const selected = selectedGoogleFlightsCountries();
+  updateBookingInsight(
+    state.pageKey,
+    translate("bookingMarkets"),
+    cacheNoticeText(),
+    () => {
+      const action = renderComparisonAction({
+        action: "compare-countries",
+        label: translate("inlineCompare"),
+        disabled: !selected.length,
+      });
+      const disabled = state.comparing ? "disabled" : "";
+      const editor = `<details class="editor" data-key="countries"><summary>${escapeHtml(translate("editCountries"))} (${selected.length})</summary><div class="picker">
+        <select data-role="inline-country" aria-label="${escapeHtml(translate("addCountry"))}" ${disabled}><option value="">${escapeHtml(translate("addCountryPlaceholder"))}</option>
+        ${countryOptions()
+          .filter((c) => !selected.includes(c.code))
+          .map(
+            (c) =>
+              `<option value="${escapeHtml(c.code)}">${flagEmoji(c.code)} ${escapeHtml(c.label)} (${escapeHtml(c.code)})</option>`,
+          )
+          .join("")}</select>
+        <div class="chips">${selected.map((code) => `<button data-action="remove-country" data-code="${code}" aria-label="${escapeHtml(translate("removeAirportCode", { code: panelCountryDisplayName(code) }))}" ${disabled}><span aria-hidden="true">${flagEmoji(code)}</span> ${escapeHtml(code)} ×</button>`).join("")}</div>
+        <div class="presets">${(["country-recommended", "country-all", "country-clear"] as const).map((val, i) => `<button data-action="${val}" ${disabled}>${escapeHtml(translate((["recommended", "allUseful", "clear"] as const)[i]))}</button>`).join("")}</div></div></details>`;
+      const local = currentCountryCode();
+      const live = new Map<string, string[]>();
+      const offerKey = (offer: CountryResult["options"][number]) =>
+        JSON.stringify([offer.provider, offer.currency, offer.price, offer.bookingUrl ?? ""]);
+      for (const row of document.querySelectorAll<HTMLElement>("main .gN1nAc,[role=main] .gN1nAc")) {
+        if (!row.getClientRects().length) continue;
+        const option = parseBookingOption(row, location.href);
+        if (!option) continue;
+        const key = offerKey(option);
+        live.set(key, live.has(key) ? [] : ticketDisclosures(visibleFareStatements(row)));
+      }
+      // A live disclosure is useful even before the first country comparison.
+      const results = state.results.length
+        ? state.results
+        : [...live.values()].some((terms) => terms.length)
+          ? [parseCurrentBookingPage()]
+          : [];
+      const ranked = [...results].sort(compareCountryResultDisplayOrder);
+      const currentMarket =
+        ranked.length && isRealCountryCode(local)
+          ? (ranked.find((result) => result.country === local) ?? parseCurrentBookingPage())
+          : null;
+      const ordered = currentMarket ? [currentMarket, ...ranked.filter((r) => r.country !== local)] : ranked;
+      const priced = ordered.flatMap((result) => (result.cheapest ? [result.cheapest] : []));
+      const currency = normalizeGoogleFlightsCurrency(priced[0]?.currency ?? "");
+      const comparable =
+        priced.length > 1 &&
+        currency &&
+        priced.every((offer) => normalizeGoogleFlightsCurrency(offer.currency) === currency);
+      const minimum = comparable ? Math.min(...priced.map((offer) => offer.price)) : null;
+      const highlight = minimum !== null && priced.some((offer) => offer.price > minimum);
+      const firstPrice = ordered[0]?.cheapest;
+      const samePrice =
+        !state.comparing &&
+        ordered.length > 1 &&
+        firstPrice &&
+        normalizeGoogleFlightsCurrency(firstPrice.currency) &&
+        ordered.every((r) => r.cheapest?.price === firstPrice.price && r.cheapest.currency === firstPrice.currency);
+      const visibleCount = samePrice ? Number(Boolean(currentMarket)) : 3;
+      const visible = ordered.slice(0, visibleCount).sort(compareCountryResultDisplayOrder);
+      const markets = [...visible, ...ordered.slice(visibleCount)].map((result) => {
+        const best = result.cheapest;
+        const offers = result.options
+          .map((option) => {
+            const name = escapeHtml(option.provider);
+            const seller =
+              option.bookingUrl && /^https?:\/\//i.test(option.bookingUrl)
+                ? `<a href="${escapeHtml(option.bookingUrl)}" target="_blank" rel="noopener noreferrer">${name}</a>`
+                : name;
+            const terms = result.country === local ? live.get(offerKey(option)) : undefined;
+            const disclosure = terms?.length
+              ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`
+              : "";
+            return `<div class="offer"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${disclosure}</div>`;
+          })
+          .join("");
+        const countryLink = /^https?:\/\//i.test(result.url) ? escapeHtml(result.url) : "";
+        const countryLabel = escapeHtml(translate("openCountryPage"));
+        const lowest = highlight && best?.price === minimum;
+        const lowestHint = lowest ? escapeHtml(translate("lowestCompared")) : "";
+        const country = escapeHtml(panelCountryDisplayName(result.country));
+        const current =
+          result.country === local && isRealCountryCode(local)
+            ? `<span class="current-market">${escapeHtml(translate("current"))}</span>`
+            : "";
+        const cells = `<span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span class="country-name">${country}</span>${current}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b class="market-price${lowest ? " lowest" : ""}">${escapeHtml(best?.priceText || "—")}</b>`;
+        const marketRow = countryLink
+          ? `<a class="market-row" href="${countryLink}" target="_blank" rel="noopener noreferrer" title="${countryLabel} · ${country}" aria-label="${countryLabel} · ${country}${best ? ` · ${escapeHtml(best.provider)} · ${escapeHtml(best.priceText)}` : ""}" ${lowest ? `aria-description="${lowestHint}"` : ""}>${cells}</a>`
+          : `<span class="market-row">${cells}</span>`;
+        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary aria-label="${escapeHtml(translate("sellerDetails"))} · ${country}"><span class="market-toggle" aria-hidden="true"></span>${marketRow}</summary>
+          <div class="offer-list">${offers}</div></details>`;
+      });
+      const more =
+        markets.length > visibleCount
+          ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length }))}</summary>${markets.slice(visibleCount).join("")}</details>`
+          : "";
+      return {
+        controls: editor + action,
+        results: escapeHtml(state.error) + renderComparisonNotice() + markets.slice(0, visibleCount).join("") + more,
+      };
+    },
+    (root) => {
+      installPanelDelegates(root);
+      root.addEventListener("change", (event) => {
+        const input = event.target;
+        if (input instanceof HTMLSelectElement && input.dataset.role === "inline-country")
+          addGoogleFlightsCountries([input.value], false);
+      });
+      root.addEventListener(
+        "toggle",
+        (event) => {
+          const el = event.target;
+          if (
+            el instanceof HTMLDetailsElement &&
+            el.open &&
+            el.classList.contains("result") &&
+            (agencyPolicyState === "idle" || agencyPolicyState === "failed")
+          )
+            void requestAgencyPolicies();
+        },
+        true,
+      );
+    },
+  );
 }
 
 function renderPanel(): void {
@@ -1859,12 +2069,17 @@ function focusCountrySearch(): void {
   getShadowRoot()?.querySelector<HTMLInputElement>('[data-role="country-search"]')?.focus();
 }
 
-function renderCacheNotice(now = Date.now()): string {
+function cacheNoticeText(now = Date.now()): string {
   if (!state.resultsCachedAt || state.results.length === 0) return "";
   const minutes = Math.max(0, Math.floor((now - state.resultsCachedAt) / 60000));
   const translate = t();
   const age = minutes <= 0 ? translate("justNow") : translate("minutesAgo", { count: minutes });
-  return `<p class="cache-note">${escapeHtml(translate("cachedCountryComparison", { age }))}</p>`;
+  return translate("cachedCountryComparison", { age });
+}
+
+function renderCacheNotice(): string {
+  const text = cacheNoticeText();
+  return text ? `<p class="cache-note">${escapeHtml(text)}</p>` : "";
 }
 
 function renderComparisonNotice(): string {
@@ -2050,10 +2265,11 @@ function loadPanelUiState(): {
   position: PanelPosition;
   collapsePosition: PanelPosition | null;
 } {
+  const defaultMinimized = location.pathname === "/travel/flights/booking" && window.innerWidth <= 600;
   try {
     const raw = sessionStorage.getItem(PANEL_UI_STORAGE_KEY);
     if (!raw) {
-      return { minimized: false, position: DEFAULT_PANEL_POSITION, collapsePosition: null };
+      return { minimized: defaultMinimized, position: DEFAULT_PANEL_POSITION, collapsePosition: null };
     }
     const parsed = JSON.parse(raw) as {
       minimized?: unknown;
@@ -2067,7 +2283,7 @@ function loadPanelUiState(): {
       collapsePosition: isPanelPosition(parsed.collapsePosition) ? parsed.collapsePosition : null,
     };
   } catch {
-    return { minimized: false, position: DEFAULT_PANEL_POSITION, collapsePosition: null };
+    return { minimized: defaultMinimized, position: DEFAULT_PANEL_POSITION, collapsePosition: null };
   }
 }
 
@@ -2487,6 +2703,8 @@ function touchComparisonWatchdog(mode: "booking" | "search"): void {
   comparisonWatchdog.touch(state.comparingRequestId);
 }
 
+let measuredBookingPage = "";
+
 async function compareCountries(): Promise<void> {
   const selectedCountries = selectedGoogleFlightsCountries();
   if (selectedCountries.length === 0) {
@@ -2513,6 +2731,21 @@ async function compareCountries(): Promise<void> {
   const comparableCurrency = visibleCurrency;
   const comparePageKey = state.pageKey;
   const baseUrl = countryComparisonUrl(window.location.href, currentComparableCountryCode(), comparableCurrency);
+  if (
+    !isCurrentSkyscannerPage() &&
+    location.pathname === "/travel/flights/booking" &&
+    comparePageKey &&
+    measuredBookingPage !== comparePageKey
+  ) {
+    const coverage = measureFeeCoverage(document, location.href);
+    if (coverage) {
+      measuredBookingPage = comparePageKey;
+      sendRuntimeMessage({
+        command: "recordUsageEvent",
+        usageSignal: { eventName: "fee-coverage.observed", surface: "google-flights-booking", coverage },
+      });
+    }
+  }
   const baselineCandidate = parseCurrentBookingPage();
   const baseline = baselineCandidate && isRealCountryCode(baselineCandidate.country) ? baselineCandidate : null;
   state.baseline = baseline;
@@ -3691,6 +3924,7 @@ function installPanelDelegates(root: ShadowRoot): void {
 }
 
 function removePanel(): void {
+  removeBookingInsight();
   document.getElementById(PANEL_ID)?.remove();
 }
 

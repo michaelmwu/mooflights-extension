@@ -15,6 +15,7 @@ import {
 } from "../shared/communitySettings";
 import { createTranslator, htmlLang } from "../shared/i18n";
 import { DEFAULT_SETTINGS, loadSettings, mergeSettings, patchSettings, SETTINGS_KEY } from "../shared/storage";
+import { ticketDisclosures, visibleFareStatements } from "../shared/ticketTerms";
 import type { ExtensionSettings } from "../shared/types";
 import { CommunityIcon } from "../ui/CommunityIcon";
 import { FLIGHT_SITES, readActiveFlightTab, requestPanelStatus, type SupportedTab } from "./tabContext";
@@ -32,6 +33,7 @@ function Popup(): React.ReactElement {
   const [flightTab, setFlightTab] = useState<SupportedTab | null>();
   const [sharingAvailable, setSharingAvailable] = useState<boolean | null>(null);
   const [showingPanel, setShowingPanel] = useState(false);
+  const [quoteTerms, setQuoteTerms] = useState<string[] | null>(null);
   const [sharingBusy, setSharingBusy] = useState(false);
   const [sharingError, setSharingError] = useState("");
   const t = useMemo(() => createTranslator(settings.language), [settings.language]);
@@ -124,6 +126,35 @@ function Popup(): React.ReactElement {
     };
   }, [settings.communityHistory]);
 
+  useEffect(() => {
+    if (flightTab?.site !== "Trip.com") return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const tabId = flightTab.id;
+    async function inspect() {
+      let terms: string[] = [];
+      try {
+        const [frame] = await new Promise<chrome.scripting.InjectionResult<string[]>[]>((resolve, reject) =>
+          chrome.scripting.executeScript({ target: { tabId }, func: visibleFareStatements }, (results) =>
+            chrome.runtime.lastError ? reject(new Error(chrome.runtime.lastError.message)) : resolve(results),
+          ),
+        );
+        terms = ticketDisclosures(frame?.result ?? []);
+      } catch {
+        // Navigation or revoked activeTab access clears the displayed quote.
+      }
+      if (active) {
+        setQuoteTerms(terms);
+        timer = setTimeout(inspect, 1000);
+      }
+    }
+    void inspect();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [flightTab]);
+
   async function showPanel(tab: SupportedTab): Promise<void> {
     setShowingPanel(true);
     try {
@@ -206,7 +237,20 @@ function Popup(): React.ReactElement {
 
       {flightTab !== undefined && (
         <section className="tab-context" aria-live="polite">
-          {flightTab ? (
+          {flightTab?.site === "Trip.com" ? (
+            <>
+              <strong>Trip.com · {t("quoteTerms")}</strong>
+              {quoteTerms?.length ? (
+                <ul>
+                  {quoteTerms.map((term) => (
+                    <li key={term}>{term}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{t("quoteHint")}</p>
+              )}
+            </>
+          ) : flightTab ? (
             <>
               <strong>
                 {flightTab.status === "active" || flightTab.status === "hidden"

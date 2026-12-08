@@ -1,3 +1,4 @@
+import { loadAgencyPolicies } from "./otaPolicies";
 import "../shared/firefoxChromeCompat";
 import { validatedUsageSignal } from "../shared/analytics";
 import {
@@ -113,7 +114,11 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     if (
       signal &&
       sender.tab?.url &&
-      (isGoogleFlightsSender(sender.tab.url) || isSkyscannerFlightsPageUrl(sender.tab.url))
+      (signal.eventName !== "fee-coverage.observed" ||
+        (isGoogleFlightsSender(sender.tab.url) && new URL(sender.tab.url).pathname === "/travel/flights/booking")) &&
+      (signal.surface === "ita-itinerary"
+        ? /^https:\/\/matrix\.itasoftware\.com\/itinerary(?:[?#]|$)/.test(sender.tab.url)
+        : isGoogleFlightsSender(sender.tab.url) || isSkyscannerFlightsPageUrl(sender.tab.url))
     )
       void recordUsage(signal);
     sendResponse({ ok: true });
@@ -248,6 +253,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     return false;
   }
 
+  if (payload.command === "loadAgencyPolicies") {
+    void loadAgencyPolicies()
+      .then(sendResponse)
+      .catch(() => sendResponse(null));
+    return true;
+  }
   if (payload.command !== "fetchProviderMetadata") return false;
 
   void fetchProviderMetadata(payload.baseUrl || "")

@@ -107,6 +107,9 @@ See [Community flight history](./community-history.md) for matching rules, initi
 
 `POST /api/extension/v1/usage-events` accepts versioned, allowlisted feature signals with extension version, browser and occurrence time. Comparison signals carry a fresh run UUID, bounded country counts, duration and outcome. Preview signals contain only the event name and surface. Unknown properties, flight details, selected class/program values and account identifiers are rejected. Writes are idempotent per credential and UUID, limited to 500 new events per hour per contributor, and return `eventId`/`duplicate`. Administrative deletion removes linked raw events together with flight observations; unlinked grouped statistics may remain. Future account linking must prove both identities and obtain agreement; an email or claimed user ID is not an account-linking API.
 
+Opt-in integration health events use only the event name and surface in addition to the standard usage envelope. ITA reports a successful capture (`ita-capture.ready`), a 20-second wait (`ita-capture.stalled`), and unparseable booking details (`ita-capture.invalid`) at most once each per itinerary view. A delayed view can subsequently report ready. Google Flights and Skyscanner report `comparison.stalled` when an active comparison reaches its progress timeout. The backend admin dashboard groups the last 24 hours of signals by event, surface, and extension version.
+
+
 
 ## Manual deletion boundary
 

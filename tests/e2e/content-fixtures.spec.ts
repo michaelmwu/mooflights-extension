@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
+import { ticketDisclosures, visibleFareStatements } from "../../src/shared/ticketTerms";
 import { expect, test } from "./fixtures";
 import {
   MOOFLIGHTS_GOOGLE_FLIGHTS_RESULTS_STORAGE_KEY,
@@ -50,6 +51,173 @@ test("parses pasted ITA itinerary JSON on routed itinerary pages", async ({ page
   await expect(panel.getByText("round-trip")).toBeVisible();
   await expect(panel.getByText("USD 1234.56")).toBeVisible();
   await expect(panel.getByRole("link", { name: /Where to Credit/i })).toBeVisible();
+});
+
+test("automatically captures the direct ITA summarize response on an itinerary deep link", async ({ page }) => {
+  const endpoint = "https://content-alkalimatrix-pa.googleapis.com/v1/summarize";
+  await routeItaFixture(page, matrixItineraryFixture());
+  await page.route(endpoint, (route) => route.fulfill({ json: { bookingDetails: JSON.parse(itaFixtureJson) } }));
+  await page.goto("https://matrix.itasoftware.com/itinerary?search=fixture");
+  const panel = page.locator("#mooflights-panel");
+  await expect(panel.getByText("Waiting for ITA itinerary data...")).toBeVisible();
+  await page.evaluate((url) => fetch(url).then((response) => response.json()), endpoint);
+  await expect(panel.getByText("JFK-LHR AA100 I // LHR-JFK BA117 R")).toBeVisible();
+});
+
+test("compares the selected itinerary across country markets and sellers inline", async ({
+  context,
+  extensionServiceWorker,
+  page,
+}) => {
+  await setGoogleFlightsCountries(extensionServiceWorker, ["US", "ZA"]);
+  await routeGoogleFlightsBookingFixtures(context);
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  await page.addStyleTag({
+    content: ".gN1nAc { display:block; border:1px solid #888 } .ogfYpf {font-family:Arial,sans-serif}",
+  });
+  const insight = page.locator("main #mooflights-booking-insight");
+  await expect(insight.getByRole("button", { name: "Compare with MooFlights", exact: true })).toBeVisible();
+  const editor = insight.locator(".editor");
+  await editor.locator("summary").press("Enter");
+  await editor.getByLabel("Add a country").selectOption("CA");
+  await expect(editor.getByRole("button", { name: /Canada/ })).toBeVisible();
+  await editor.getByRole("button", { name: /Canada/ }).click();
+  await editor.locator("summary").press("Enter");
+  const tab = waitForComparisonTab(context, "ZA");
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
+  expect(new URL((await tab).url()).searchParams.get("tfs")).toBe("e2e-fixture");
+  const za = insight.locator('[data-key="market:ZA"]');
+  await expect(za.locator("summary").first()).toContainText("South Africa Deals");
+  await expect(insight.locator(".current-market")).toHaveCount(1);
+  await expect(insight.locator('[data-key="market:US"] .current-market')).toContainText("current");
+  const joined = await insight.evaluate((host) => {
+    const row = host.nextElementSibling;
+    const seller = row?.querySelector(".ogfYpf");
+    const title = host.shadowRoot?.querySelector(".headline");
+    return Boolean(
+      row &&
+        seller &&
+        title &&
+        Math.abs(row.getBoundingClientRect().top - host.getBoundingClientRect().bottom) < 1 &&
+        getComputedStyle(title).fontFamily === getComputedStyle(seller).fontFamily,
+    );
+  });
+  expect(joined).toBe(true);
+  await expect(za.locator(".offer-list")).toBeHidden();
+  const countryLink = za.getByRole("link", { name: /Open country page.*South Africa.*\$870/ });
+  for (const label of ["South Africa", "South Africa Deals", "$870"]) {
+    const countryTab = context.waitForEvent("page");
+    await countryLink.getByText(label, { exact: true }).click();
+    const destination = await countryTab;
+    await destination.waitForLoadState();
+    expect(new URL(destination.url()).searchParams.get("gl")).toBe("ZA");
+    await destination.close();
+    await expect(za.locator(".offer-list")).toBeHidden();
+  }
+  await za.locator("summary").first().press("Enter");
+  await expect(za.locator(".offer-list")).toContainText("$1,300");
+  await expect(za.getByRole("link", { name: "South Africa Deals", exact: true })).toHaveAttribute("href", /cheap/);
+  await insight.locator(".headline").click();
+  await expect(za).toBeHidden();
+  await expect(editor.locator("summary")).toBeVisible();
+  await insight.locator(".headline").click();
+  await expect(za).toBeVisible();
+});
+
+for (const tied of [true, false]) {
+  test(`limits the default inline result list (${tied ? "matching" : "different"} prices)`, async ({
+    context,
+    extensionServiceWorker,
+    page,
+  }) => {
+    await setGoogleFlightsCountries(extensionServiceWorker, tied ? ["US", "TW", "GB", "HK"] : ["US", "TW", "CA", "ZA"]);
+    await routeGoogleFlightsBookingFixtures(context);
+    await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+    const insight = page.locator("#mooflights-booking-insight");
+    const compare = insight.getByRole("button", { name: "Compare", exact: true });
+    await compare.click();
+    await expect(insight.locator(".result")).toHaveCount(4);
+    await expect(compare).toBeVisible();
+    await expect(insight.locator(".market-price.lowest")).toHaveCount(tied ? 0 : 1);
+    if (!tied) await expect(insight.locator(".market-price.lowest")).toHaveText("$870");
+    const extra = insight.locator(".more > summary");
+    await expect(extra).toHaveText(tied ? "Same lowest price · $950 in 4 markets" : "Show all 4 countries");
+    await expect(insight.locator(".result:visible")).toHaveCount(tied ? 1 : 3);
+    await expect(insight.locator(".result:visible .country-name")).toHaveText(
+      tied ? ["United States"] : ["South Africa", "Canada", "United States"],
+    );
+    await expect(insight.locator(".more .current-market")).toHaveCount(0);
+    if (!tied) {
+      const rows = insight.locator(".result:visible > summary");
+      const positions = () => rows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+      expect(new Set(await positions()).size).toBe(3);
+      await page.setViewportSize({ width: 390, height: 800 });
+      expect(new Set(await positions()).size).toBe(3);
+    }
+    expect(await extra.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await extra.press("Enter");
+    await expect(insight.locator(".result:visible")).toHaveCount(4);
+  });
+}
+
+test("reads an offline agency policy only for its seller and market", async ({
+  context,
+  extensionServiceWorker,
+  page,
+}) => {
+  await setGoogleFlightsCountries(extensionServiceWorker, ["US", "ZA"]);
+  await extensionServiceWorker.evaluate(async () => {
+    const policy = {
+      seller: "Example Travel",
+      market: "US",
+      currency: "USD",
+      checked: "2026-12-08",
+      sources: ["https://example.org/terms"],
+      rules: [
+        { action: "change", status: "published", amount: 25, unit: "booking", scope: "Standard service" },
+        { action: "cancel", status: "booking_specific", scope: "Check fare" },
+      ],
+    };
+    await chrome.storage.local.set({
+      mooAgencyPolicyCacheV1: {
+        fetchedAt: Date.now(),
+        catalog: {
+          version: 1,
+          policies: [policy, { ...policy, market: "ZA", seller: "South Africa Deals", rules: [policy.rules[1]] }],
+        },
+      },
+    });
+  });
+  await routeGoogleFlightsBookingFixtures(context);
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  const insight = page.locator("#mooflights-booking-insight");
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(insight.locator('[data-key="market:ZA"]')).toBeVisible();
+  const market = insight.locator('[data-key="market:US"]');
+  await market.locator(".market-toggle").click();
+  await market.getByLabel("Agency fee policies · Example Travel").click();
+  await expect(market.locator(".fee > summary")).toHaveText("Agency change fee USD 25");
+  const priceEdges = await market
+    .locator(".offer > b")
+    .evaluateAll((prices) => prices.map((price) => price.getBoundingClientRect().right));
+  const widestSellerEdge = await market
+    .locator(".offer > span")
+    .evaluateAll((labels) => Math.max(...labels.map((label) => label.getBoundingClientRect().right)));
+  const priceStart = await market
+    .locator(".offer > b")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().left);
+  expect(priceStart - widestSellerEdge).toBeCloseTo(12, 0);
+  expect(priceEdges).toHaveLength(2);
+  expect(Math.abs(priceEdges[0] - priceEdges[1])).toBeLessThan(1);
+  await expect(market.locator(".rule")).toContainText("USD 25");
+  await expect(market.locator(".fee-body")).not.toContainText(/Check fare|2026-12-08/);
+  await expect(market.getByText("Standard service")).toBeVisible();
+  await expect(market.getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://example.org/terms");
+  const other = insight.locator('[data-key="market:ZA"]');
+  await other.locator(".market-toggle").click();
+  await expect(other.locator(".offer-list")).toBeVisible();
+  await expect(other.locator(".fee")).toHaveCount(0);
 });
 
 test("opens Google Flights country comparison tabs from a routed US booking page", async ({
@@ -1727,3 +1895,89 @@ for (const scenario of [
     await expect(dialog).toHaveCount(0);
   });
 }
+
+test("quotes current Google seller terms and drops them when the disclosure changes", async ({ context, page }) => {
+  await routeGoogleFlightsBookingFixtures(context);
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=terms&curr=USD&gl=US");
+  const row = page.locator("main .gN1nAc").first();
+  await row.evaluate((el) => el.insertAdjacentHTML("beforeend", "<p>First checked bag included</p>"));
+  const market = page.locator('#mooflights-booking-insight [data-key="market:US"]');
+  await market.locator(".market-toggle").click();
+  await expect(market.locator(".ticket-terms")).toHaveText(/First checked bag included/);
+  await row.locator("p").evaluate((el) => {
+    if (el.firstChild) el.firstChild.textContent = "Checked bag fees may apply";
+  });
+  await expect(market.locator(".ticket-terms")).toHaveCount(0);
+});
+
+test("Trip.com reader isolates one selected fare and rejects conditional or partial rules", async ({ page }) => {
+  await page.route("https://uk.trip.com/flights/quote", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<main>
+      <div role="radio" aria-checked="true">Economy Flex<p>First checked bag included</p><p>Change fee: USD 50 per ticket plus fare difference</p></div>
+      <div role="radio" aria-checked="false">Economy Light<p>Non-refundable</p></div>
+    </main>`,
+    }),
+  );
+  await page.goto("https://uk.trip.com/flights/quote");
+  const read = async () => ticketDisclosures(await page.evaluate(visibleFareStatements));
+  expect(await read()).toEqual(["First checked bag included", "Change fee: USD 50 per ticket plus fare difference"]);
+  await page.locator("[aria-checked=true]").evaluate((el) => el.setAttribute("aria-checked", "false"));
+  expect(await read()).toEqual([]);
+  await page
+    .locator("p")
+    .last()
+    .evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    });
+  expect(await read()).toEqual(["Non-refundable"]);
+  await page
+    .locator("p")
+    .last()
+    .evaluate((el) => el.append(" for members only"));
+  expect(await read()).toEqual([]);
+});
+
+test("sends aggregate fee coverage once for repeated manual comparisons", async ({
+  context,
+  extensionServiceWorker,
+  page,
+}) => {
+  await setGoogleFlightsCountries(extensionServiceWorker, ["US", "ZA"]);
+  await routeGoogleFlightsBookingFixtures(context);
+  await extensionServiceWorker.evaluate(() => {
+    const sink = globalThis as typeof globalThis & { observedCoverage?: unknown[] };
+    sink.observedCoverage = [];
+    chrome.runtime.onMessage.addListener((message) => {
+      if (message.usageSignal?.eventName === "fee-coverage.observed")
+        sink.observedCoverage?.push(message.usageSignal.coverage);
+    });
+  });
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  const row = page.locator("main .gN1nAc").first();
+  await row.evaluate((el) =>
+    el.insertAdjacentHTML(
+      "beforeend",
+      "<p>First checked bag: USD 40 per direction</p><p>Changes vary by ticket</p><p>Non-refundable</p>",
+    ),
+  );
+  const compare = page.locator("#mooflights-booking-insight").getByRole("button", { name: "Compare", exact: true });
+  for (let i = 0; i < 2; i++) {
+    await compare.click();
+    await expect(compare).toBeVisible();
+  }
+  const events = await extensionServiceWorker.evaluate(
+    () => (globalThis as typeof globalThis & { observedCoverage?: unknown[] }).observedCoverage,
+  );
+  expect(events).toEqual([
+    {
+      bag: { amount: 1, rule: 0, unresolved: 0, noSignal: 1 },
+      change: { amount: 0, rule: 0, unresolved: 1, noSignal: 1 },
+      cancel: { amount: 0, rule: 1, unresolved: 0, noSignal: 1 },
+    },
+  ]);
+});
