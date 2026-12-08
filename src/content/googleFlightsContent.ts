@@ -1613,7 +1613,16 @@ function renderInlineBookingComparison(): void {
         priced.every((offer) => normalizeGoogleFlightsCurrency(offer.currency) === currency);
       const minimum = comparable ? Math.min(...priced.map((offer) => offer.price)) : null;
       const highlight = minimum !== null && priced.some((offer) => offer.price > minimum);
-      const markets = ordered.map((result) => {
+      const firstPrice = ordered[0]?.cheapest;
+      const samePrice =
+        !state.comparing &&
+        ordered.length > 1 &&
+        firstPrice &&
+        normalizeGoogleFlightsCurrency(firstPrice.currency) &&
+        ordered.every((r) => r.cheapest?.price === firstPrice.price && r.cheapest.currency === firstPrice.currency);
+      const visibleCount = samePrice ? Number(Boolean(currentMarket)) : 3;
+      const visible = ordered.slice(0, visibleCount).sort(compareCountryResultDisplayOrder);
+      const markets = [...visible, ...ordered.slice(visibleCount)].map((result) => {
         const best = result.cheapest;
         const offers = result.options
           .map((option) => {
@@ -1645,14 +1654,6 @@ function renderInlineBookingComparison(): void {
         return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary aria-label="${escapeHtml(translate("sellerDetails"))} · ${country}"><span class="market-toggle" aria-hidden="true"></span>${marketRow}</summary>
           <div class="offer-list">${offers}</div></details>`;
       });
-      const firstPrice = ordered[0]?.cheapest;
-      const samePrice =
-        !state.comparing &&
-        markets.length > 1 &&
-        firstPrice &&
-        normalizeGoogleFlightsCurrency(firstPrice.currency) &&
-        ordered.every((r) => r.cheapest?.price === firstPrice.price && r.cheapest.currency === firstPrice.currency);
-      const visibleCount = samePrice ? Number(Boolean(currentMarket)) : 3;
       const more =
         markets.length > visibleCount
           ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length }))}</summary>${markets.slice(visibleCount).join("")}</details>`
