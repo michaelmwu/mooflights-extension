@@ -113,7 +113,7 @@ const AUTO_CAPTURE_DEBOUNCE_MS = 150;
 const AUTO_SEARCH_DEBOUNCE_MS = 250;
 const AUTO_SEARCH_TIMEOUT_MS = 15_000;
 const AUTO_OPEN_DEBOUNCE_MS = 300;
-const AUTO_OPEN_TIMEOUT_MS = 15_000;
+const AUTO_OPEN_POLL_MS = 15_000;
 const AUTO_OPEN_REMEMBER_MS = 5 * 60 * 1000;
 const TAB_AUTO_OPEN_CHECK_DEBOUNCE_MS = 250;
 const TAB_AUTO_OPEN_CHECK_TIMEOUT_MS = 10_000;
@@ -1067,6 +1067,12 @@ function maybeAutoOpenMatrixResult(): void {
   }
   if (autoOpenDone) return;
 
+  if (Date.now() - autoOpenStartedAt >= AUTO_OPEN_REMEMBER_MS) {
+    autoOpenDone = true;
+    forgetAutoOpenRequest();
+    return;
+  }
+
   const target = matrixResultOpenTarget();
   if (target) {
     const primaryRow = primaryResultRowFor(target);
@@ -1090,17 +1096,12 @@ function maybeAutoOpenMatrixResult(): void {
       forgetAutoOpenRequest();
       return;
     }
-    if (Date.now() - autoOpenStartedAt < AUTO_OPEN_TIMEOUT_MS) scheduleAutoOpenMatrixResult();
+    if (Date.now() - autoOpenStartedAt < AUTO_OPEN_POLL_MS) scheduleAutoOpenMatrixResult();
     return;
   }
 
-  if (Date.now() - autoOpenStartedAt < AUTO_OPEN_TIMEOUT_MS) {
-    scheduleAutoOpenMatrixResult();
-    return;
-  }
-
-  autoOpenDone = true;
-  forgetAutoOpenRequest();
+  // Once polling ends, the page observer retries when ITA renders the results.
+  if (Date.now() - autoOpenStartedAt < AUTO_OPEN_POLL_MS) scheduleAutoOpenMatrixResult();
 }
 
 function shouldAutoOpenMatrixResultAfterSearch(): boolean {
@@ -1348,6 +1349,13 @@ function normalizeAutoOpenSearchToken(value: string): string {
     delete normalizedPayload.muTravelAutoOpen;
     delete normalizedPayload.muTravelAutoSearch;
     delete normalizedPayload.solution;
+    // Matrix drops empty extension-code fields when it rewrites the results URL.
+    if (Array.isArray(payload.slices)) {
+      for (const slice of payload.slices) {
+        if (slice?.ext === "") delete slice.ext;
+        if (slice?.extRet === "") delete slice.extRet;
+      }
+    }
     return JSON.stringify(canonicalJsonValue(normalizedPayload));
   } catch {
     return "";
