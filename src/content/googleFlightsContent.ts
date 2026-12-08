@@ -1727,7 +1727,10 @@ function renderPanel(): void {
                   ${renderMilesEstimatePrompt(matrixSearch)}
                   ${
                     panelUsesInlineBooking
-                      ? `<p class="booking-hint"><a href="#${BOOKING_INSIGHT_ID}" data-action="show-booking-options">${escapeHtml(translate("compareInBookingOptions"))}</a></p>`
+                      ? `<a class="booking-hint" href="#${BOOKING_INSIGHT_ID}" data-action="show-booking-options">
+                          <span>${escapeHtml(translate("compareInBookingOptions"))}</span>
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                        </a>`
                       : renderBookingComparisonPanel(selectedCodes)
                   }`
             }`
@@ -1846,20 +1849,22 @@ function renderCrossProviderSearchAction(): string {
   const url = routeSpecificCrossProviderSearchUrl(window.location.href, currentComparableCurrencyCode());
   const isSkyscanner = isCurrentSkyscannerPage();
   const label = isSkyscanner ? translate("searchGoogleFlights") : translate("searchSkyscanner");
+  const searchIcon =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>';
   if (!url) {
     const unavailableMessage = isSkyscanner
       ? translate("searchGoogleFlightsUnavailable")
       : translate("searchSkyscannerUnavailable");
     return `
       <div class="cross-search unavailable" aria-label="${escapeHtml(label)}">
-        <button type="button" disabled>${escapeHtml(label)}</button>
+        <button type="button" disabled>${searchIcon}${escapeHtml(label)}</button>
         <small>${escapeHtml(unavailableMessage)}</small>
       </div>
     `;
   }
   return `
     <div class="cross-search">
-      <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>
+      <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${searchIcon}${escapeHtml(label)}</a>
     </div>
   `;
 }
@@ -4053,7 +4058,8 @@ function styles(): string {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 32px;
+      gap: 7px;
+      min-height: 36px;
       width: 100%;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
@@ -4087,8 +4093,28 @@ function styles(): string {
       font: inherit;
       padding: 0 2px;
     }
-    .booking-hint { margin: 8px 0 0; }
-    .booking-hint a { color: inherit; text-underline-offset: 2px; }
+    .booking-hint {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 10px 12px 12px;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: #edf6f5;
+      color: #115e59;
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 1.4;
+      text-decoration: none;
+    }
+    .booking-hint svg { flex: none; }
+    .booking-hint:hover { background: #dcefeb; }
+    .booking-hint:focus-visible, .cross-search a:focus-visible {
+      outline: 2px solid #0f766e;
+      outline-offset: 2px;
+    }
     .mileage-prompt {
       display: grid;
       gap: 3px;
