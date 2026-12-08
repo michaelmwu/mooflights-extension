@@ -138,6 +138,11 @@ test("reads an offline agency policy only for its seller and market", async ({
   const market = insight.locator('[data-key="market:US"]');
   await market.locator("summary").first().click();
   await market.getByLabel("Agency fee policies · Example Travel").click();
+  const priceEdges = await market
+    .locator(".offer > b")
+    .evaluateAll((prices) => prices.map((price) => price.getBoundingClientRect().right));
+  expect(priceEdges).toHaveLength(2);
+  expect(Math.abs(priceEdges[0] - priceEdges[1])).toBeLessThan(1);
   await expect(market.locator(".rule")).toContainText("USD 25");
   await expect(market.locator(".fee-body")).not.toContainText(/Check fare|2026-12-08/);
   await expect(market.getByText("Standard service")).toBeVisible();

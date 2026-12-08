@@ -1536,7 +1536,6 @@ function renderInlineBookingComparison(): void {
   updateBookingInsight(
     state.pageKey,
     translate("bookingMarkets"),
-    selected,
     () => {
       const action = renderComparisonAction({
         action: "compare-countries",
