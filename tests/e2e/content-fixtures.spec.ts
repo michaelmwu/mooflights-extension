@@ -52,35 +52,23 @@ test("parses pasted ITA itinerary JSON on routed itinerary pages", async ({ page
   await expect(panel.getByRole("link", { name: /Where to Credit/i })).toBeVisible();
 });
 
-test("compares listed sellers inline and removes the comparison when the offers no longer match", async ({
+test("compares the selected itinerary across country markets and sellers inline", async ({
   context,
+  extensionServiceWorker,
   page,
 }) => {
+  await setGoogleFlightsCountries(extensionServiceWorker, ["US", "ZA"]);
   await routeGoogleFlightsBookingFixtures(context);
   await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
   const insight = page.locator("main #mooflights-booking-insight");
-  const summary = insight.locator("summary");
-  await expect(summary).toContainText("Book direct with American for $100 more than Example Travel");
-  await expect(insight.locator("p")).toBeHidden();
-  await summary.focus();
-  await page.keyboard.press("Enter");
-  await expect(insight.locator("p")).toContainText("American");
-  await expect(insight.locator("p")).toContainText("Example Travel");
-  await expect(insight.locator("small")).toContainText("Check baggage, change and cancellation terms");
-  await page
-    .locator("a.gN1nAc")
-    .first()
-    .evaluate((row) => row.replaceWith(row.cloneNode(true)));
-  await expect(insight.locator("p")).toBeVisible();
-  await page
-    .locator("a.gN1nAc")
-    .first()
-    .evaluate((row) => {
-      const price = row.querySelector("span[aria-label]");
-      price?.setAttribute("aria-label", "950 euros");
-      if (price) price.textContent = "€950";
-    });
-  await expect(insight).toHaveCount(0);
+  await insight.locator("summary").press("Enter");
+  const tab = waitForComparisonTab(context, "ZA");
+  await insight.getByRole("button", { name: "Compare (2)" }).click();
+  expect(new URL((await tab).url()).searchParams.get("tfs")).toBe("e2e-fixture");
+  const za = insight.locator(".result").filter({ hasText: "South Africa Deals" });
+  await expect(za).toContainText("South Africa Deals · $870");
+  await expect(za).toContainText("American · $1,300 · direct");
+  await expect(insight.locator(".result").filter({ hasText: "United States" })).toContainText("Example Travel · $950");
 });
 
 test("opens Google Flights country comparison tabs from a routed US booking page", async ({

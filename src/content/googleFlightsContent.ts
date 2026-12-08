@@ -1128,11 +1128,7 @@ function scheduleRenderTick(): void {
   if (mode === "search") currentTickSnapshot = currentSearchSnapshot();
   const pageKey = currentPanelPageKey(mode);
   const cacheKey = currentPanelComparisonCacheKey(mode);
-  if (mode === "booking" && pageKey && !isCurrentSkyscannerPage() && location.pathname === "/travel/flights/booking") {
-    updateBookingInsight(state.language, t());
-  } else {
-    removeBookingInsight();
-  }
+  if (!pageKey || mode !== "booking") removeBookingInsight();
   const pageKeyChanged = state.pageKey !== pageKey;
   if (pageKey) {
     transientEmptyPageKeyStartedAt = 0;
@@ -1295,6 +1291,7 @@ function scheduleRenderTick(): void {
   }
 
   if (!pageKeyChanged && state.baselineSignature === baselineSignature) {
+    renderInlineBookingComparison();
     applySearchBadges();
     applyHistoricalFareEstimates();
     applyRequestedSearchHighlight(searchBaseline);
@@ -1479,9 +1476,52 @@ function render(snapshot?: SearchPageSnapshot): void {
   else if (!previousSnapshot && currentRenderPanelMode() === "search") currentTickSnapshot = currentSearchSnapshot();
   try {
     renderPanel();
+    renderInlineBookingComparison();
   } finally {
     currentTickSnapshot = previousSnapshot;
   }
+}
+
+function renderInlineBookingComparison(): void {
+  if (
+    isCurrentSkyscannerPage() ||
+    location.pathname !== "/travel/flights/booking" ||
+    shouldHidePanel() ||
+    !state.pageKey ||
+    state.pageKey !== currentBookingPageKey()
+  ) {
+    removeBookingInsight();
+    return;
+  }
+  const translate = t();
+  const selected = selectedGoogleFlightsCountries();
+  updateBookingInsight(
+    state.pageKey,
+    translate("bookingMarkets"),
+    () => {
+      const action = renderComparisonAction({
+        action: "compare-countries",
+        label: translate("compareCount", { count: countryComparisonDisplayCount(selected) }),
+        disabled: !selected.length,
+      });
+      const markets = [...state.results]
+        .sort(compareCountryResultDisplayOrder)
+        .map((result) => {
+          const offers = result.options
+            .map((option) => {
+              const direct = option.isDirect ? ` · ${escapeHtml(translate("direct"))}` : "";
+              return `<li>${escapeHtml(option.provider)} · ${escapeHtml(option.priceText)}${direct}</li>`;
+            })
+            .join("");
+          return `<div class="result"><b>${escapeHtml(panelCountryDisplayName(result.country))}</b>
+        ${offers ? `<ul>${offers}</ul>` : escapeHtml(translate("noOptions"))}
+        ${renderResultActions(result)}</div>`;
+        })
+        .join("");
+      return action + escapeHtml(state.error) + renderComparisonNotice() + renderCacheNotice() + markets;
+    },
+    installPanelDelegates,
+  );
 }
 
 function renderPanel(): void {

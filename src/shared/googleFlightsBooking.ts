@@ -203,7 +203,7 @@ export function parseGoogleFlightsMatrixSearch(
 
 export function parseBookingOptions(root: ParentNode, country: string, url: string): CountryResult {
   const options = Array.from(root.querySelectorAll(".gN1nAc"))
-    .map((row) => parseGoogleFlightsBookingOption(row, url))
+    .map((row) => parseBookingOption(row, url))
     .filter((option): option is BookingOption => Boolean(option))
     .sort((left, right) => left.price - right.price || left.provider.localeCompare(right.provider));
 
@@ -857,7 +857,7 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function parseGoogleFlightsBookingOption(row: Element, pageUrl: string): BookingOption | null {
+function parseBookingOption(row: Element, pageUrl: string): BookingOption | null {
   const label = providerLabel(row);
   const price = providerPrice(row);
   if (!label || !price) return null;
