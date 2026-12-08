@@ -31,11 +31,11 @@ export function updateBookingInsight(
     root.innerHTML = `<style>
       :host {
         container-type:inline-size;display:block; margin:8px 0 0; font:inherit; font-size:14px; line-height:1.4; color:inherit;
-        --line:color-mix(in srgb,currentColor 22%,transparent);
+        --lowest:#137333; --line:color-mix(in srgb,currentColor 22%,transparent);
         --wash:color-mix(in srgb,currentColor 6%,transparent);
         --accent:var(--gm3-sys-color-primary,var(--gm-colortextbutton-ink-color,#1a73e8));
       }
-      @media(prefers-color-scheme:dark){:host {--accent:var(--gm3-sys-color-primary,var(--gm-colortextbutton-ink-color,#8ab4f8))}}
+      @media(prefers-color-scheme:dark){:host {--lowest:#81c995;--accent:var(--gm3-sys-color-primary,var(--gm-colortextbutton-ink-color,#8ab4f8))}}
       * {box-sizing:border-box}
       details,summary {margin:0}
       summary,button,select {cursor:pointer}
@@ -44,10 +44,10 @@ export function updateBookingInsight(
       :focus-visible {outline:2px solid currentColor;outline-offset:1px}
       .editor > summary,button,select {border:1px solid var(--line);border-radius:100px;background:transparent;font:inherit;color:inherit}
       .comparison {border:1px solid var(--booking-outline,var(--line));border-bottom-width:var(--booking-seam,1px);border-radius:12px 12px 0 0}
-      header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 16px}
-      .headline {display:inline-flex;align-items:center;gap:8px;padding:4px 0;border:0;font-size:16px;font-weight:500}
+      header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 24px}
+      .headline {display:inline-flex;align-items:center;gap:24px;padding:4px 0;border:0;font-size:var(--seller-size,16px);font-weight:var(--seller-weight,400);line-height:var(--seller-leading,normal)}
       .headline:disabled {cursor:default;opacity:1}
-      .headline img {border-radius:4px;flex:none}
+      .headline img {display:block;object-fit:contain;flex:none}
       summary:hover,button:enabled:hover {background:var(--wash)}
       .headline:enabled::after,.result > summary::before,.editor > summary::after,.more > summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);align-self:center;margin:-3px 3px 0}
       .headline[aria-expanded=true]::after,details[open] > summary::after,details[open] > summary::before {transform:rotate(225deg);margin-top:3px}
@@ -59,13 +59,13 @@ export function updateBookingInsight(
       option {color:CanvasText;background:Canvas}
       button:disabled,select:disabled {opacity:.5}
       .tools,.chips,.presets,.comparison-progress-content,.result-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-      .actions .wide {color:var(--accent);font-weight:500}
+      .actions .wide {min-inline-size:144px;min-block-size:32px;padding:3px 16px;border-color:var(--booking-outline,var(--line));color:var(--accent);font-weight:500;letter-spacing:.02em}
       .editor > summary,.more > summary {display:inline-flex;align-items:center;gap:6px}
       .editor[open] {width:100%}
       .picker {display:grid;gap:6px;padding:7px 0}.picker select {max-width:100%;width:fit-content}
       .chips button,.presets button,small,.cache-note {font-size:12px}
       .tools {margin-inline-start:auto}
-      @container(max-width:30rem){header {padding-inline:10px}.tools {margin-inline-start:0}section {padding-inline:10px}}
+      @container(max-width:30rem){.headline {gap:10px}.actions .wide {min-inline-size:88px}header {padding-inline:10px}.tools {margin-inline-start:0}section {padding-inline:10px}}
       .result {border-top:1px solid var(--line)}
       .result > summary {display:grid;grid-template-columns:10px fit-content(52%) minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 0}
       .market {display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:500}
@@ -79,6 +79,7 @@ export function updateBookingInsight(
       small,.cache-note {opacity:.8}
       .result > summary small {font-size:14px;opacity:1}
       .market-price {text-decoration:none}
+      .market-price.lowest,.market-price.lowest:visited {color:var(--lowest)}
       .market-price:hover,.market-price:focus-visible {text-decoration:underline}
       .result b,.offer b,.market-price {font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
       .offer-list {border-inline-start:2px solid var(--line);margin:0 0 6px 18px;padding-inline-start:10px}
@@ -98,13 +99,16 @@ export function updateBookingInsight(
       .rule + .rule {margin-top:4px}.rule small {display:block}
       .result-actions,.more > summary {font-size:12px;padding:3px 0}
       .cache-note {margin:3px 0 0}
-    </style><div class="comparison"><header><button type="button" class="headline" aria-controls="market-results" aria-expanded="true"><img src="${mooFlightsPanelIconUrl()}" alt="MooFlights" width="24" height="24"><span class="title"></span></button><div class="tools"></div></header><section id="market-results"></section></div>`;
+    </style><div class="comparison"><header><button type="button" class="headline" aria-controls="market-results" aria-expanded="true"><img src="${mooFlightsPanelIconUrl()}" alt="" width="32" height="32"><span>MooFlights</span></button><div class="tools"></div></header><section id="market-results"></section></div>`;
   }
   if (host.nextElementSibling !== first) first.before(host);
   // The seller label can use a different typeface and ink than the list container.
   const labelStyle = getComputedStyle(first.querySelector(".ogfYpf") ?? first);
   const rowStyle = getComputedStyle(first);
   host.style.fontFamily = labelStyle.fontFamily;
+  host.style.setProperty("--seller-size", labelStyle.fontSize);
+  host.style.setProperty("--seller-weight", labelStyle.fontWeight);
+  host.style.setProperty("--seller-leading", labelStyle.lineHeight);
   host.style.color = labelStyle.color;
   host.style.letterSpacing = labelStyle.letterSpacing;
   if (rowStyle.borderInlineStartStyle !== "none") {
@@ -115,10 +119,9 @@ export function updateBookingInsight(
   host.style.setProperty("--booking-seam", rowStyle.borderTopWidth === "0px" ? "1px" : "0px");
   const root = host.shadowRoot;
   const toggle = root?.querySelector<HTMLButtonElement>(".headline");
-  const title = toggle?.querySelector(".title");
   const results = root?.querySelector("section");
   const controls = root?.querySelector(".tools");
-  if (!root || !toggle || !title || !results || !controls) return;
+  if (!root || !toggle || !results || !controls) return;
   if (isNew) {
     toggle.addEventListener("click", () => {
       results.hidden = !results.hidden;
@@ -135,8 +138,8 @@ export function updateBookingInsight(
   const samePage = host.dataset.page === pageKey;
   if (!samePage) results.hidden = false;
   host.dataset.page = pageKey;
-  if (title.textContent !== label) title.textContent = label;
-  toggle.title = freshness;
+  toggle.setAttribute("aria-label", `MooFlights · ${label}`);
+  toggle.title = freshness || label;
   if (freshness) toggle.setAttribute("aria-description", freshness);
   else toggle.removeAttribute("aria-description");
   const markup = renderContent();

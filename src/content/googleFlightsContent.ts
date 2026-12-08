@@ -1594,6 +1594,14 @@ function renderInlineBookingComparison(): void {
         : [...live.values()].some((terms) => terms.length)
           ? [parseCurrentBookingPage()]
           : [];
+      const priced = results.flatMap((result) => (result.cheapest ? [result.cheapest] : []));
+      const currency = normalizeGoogleFlightsCurrency(priced[0]?.currency ?? "");
+      const comparable =
+        priced.length > 1 &&
+        currency &&
+        priced.every((offer) => normalizeGoogleFlightsCurrency(offer.currency) === currency);
+      const minimum = comparable ? Math.min(...priced.map((offer) => offer.price)) : null;
+      const highlight = minimum !== null && priced.some((offer) => offer.price > minimum);
       const markets = [...results].sort(compareCountryResultDisplayOrder).map((result) => {
         const best = result.cheapest;
         const offers = result.options
@@ -1612,9 +1620,11 @@ function renderInlineBookingComparison(): void {
           .join("");
         const countryLink = /^https?:\/\//i.test(result.url) ? escapeHtml(result.url) : "";
         const countryLabel = escapeHtml(translate("openCountryPage"));
+        const lowest = highlight && best?.price === minimum;
+        const lowestHint = lowest ? escapeHtml(translate("lowestCompared")) : "";
         const price =
           best?.priceText && countryLink
-            ? `<a class="market-price" href="${countryLink}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(best.priceText)} · ${countryLabel} · ${escapeHtml(panelCountryDisplayName(result.country))}">${escapeHtml(best.priceText)}</a>`
+            ? `<a class="market-price${lowest ? " lowest" : ""}" ${lowest ? `title="${lowestHint}" aria-description="${lowestHint}"` : ""} href="${countryLink}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(best.priceText)} · ${countryLabel} · ${escapeHtml(panelCountryDisplayName(result.country))}">${escapeHtml(best.priceText)}</a>`
             : `<b>${escapeHtml(best?.priceText || "—")}</b>`;
         const current =
           result.country === local && isRealCountryCode(local)

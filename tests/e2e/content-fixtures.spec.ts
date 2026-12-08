@@ -124,6 +124,8 @@ for (const tied of [true, false]) {
     await compare.click();
     await expect(insight.locator(".result")).toHaveCount(4);
     await expect(compare).toBeVisible();
+    await expect(insight.locator(".market-price.lowest")).toHaveCount(tied ? 0 : 1);
+    if (!tied) await expect(insight.locator(".market-price.lowest")).toHaveText("$870");
     const extra = insight.locator(".more > summary");
     await expect(extra).toHaveText(tied ? "Same lowest price · $950 in 4 markets" : "Show 1 more");
     await expect(insight.locator(".result:visible")).toHaveCount(tied ? 0 : 3);
