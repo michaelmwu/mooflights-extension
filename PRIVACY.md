@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 13, 2026
+Last updated: December 8, 2026
 
 This policy applies to the current MooFlights browser extension.
 
@@ -75,6 +75,7 @@ The extension requests only the permissions needed for the current feature set:
 
 - `storage` for local settings, caches and optional contributor credentials.
 - Optional host access to the history API origin you explicitly configure and approve.
+- `activeTab` and `scripting` let the toolbar popup inspect a selected fare or a highlighted rule on a Trip.com flights tab while the popup is open. Ticket disclosures stay in memory on your device.
 - `clipboardWrite` for user-triggered copy actions.
 - Host access for ITA Matrix, Google Flights, public FX-rate sources, and bundled runtime pages listed in the extension
   manifest.

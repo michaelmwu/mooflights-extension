@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
+import { ticketDisclosures, visibleFareStatements } from "../../src/shared/ticketTerms";
 import { expect, test } from "./fixtures";
 import {
   MOOFLIGHTS_GOOGLE_FLIGHTS_RESULTS_STORAGE_KEY,
@@ -72,6 +73,14 @@ test("compares the selected itinerary across country markets and sellers inline"
   expect(new URL((await tab).url()).searchParams.get("tfs")).toBe("e2e-fixture");
   const za = insight.locator('[data-key="market:ZA"]');
   await expect(za.locator("summary").first()).toContainText("South Africa Deals");
+  await expect(za.locator(".offer-list")).toBeHidden();
+  const priceLink = za.getByRole("link", { name: /\$870.*South Africa/ });
+  const countryTab = context.waitForEvent("page");
+  await priceLink.click();
+  const destination = await countryTab;
+  await destination.waitForLoadState();
+  expect(new URL(destination.url()).searchParams.get("gl")).toBe("ZA");
+  await destination.close();
   await expect(za.locator(".offer-list")).toBeHidden();
   await za.locator("summary").first().press("Enter");
   await expect(za.locator(".offer-list")).toContainText("$1,300");
@@ -1839,3 +1848,49 @@ for (const scenario of [
     await expect(dialog).toHaveCount(0);
   });
 }
+
+test("quotes current Google seller terms and drops them when the disclosure changes", async ({ context, page }) => {
+  await routeGoogleFlightsBookingFixtures(context);
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=terms&curr=USD&gl=US");
+  const row = page.locator("main .gN1nAc").first();
+  await row.evaluate((el) => el.insertAdjacentHTML("beforeend", "<p>First checked bag included</p>"));
+  const market = page.locator('#mooflights-booking-insight [data-key="market:US"]');
+  await market.locator("summary").first().click();
+  await expect(market.locator(".ticket-terms")).toHaveText(/First checked bag included/);
+  await row.locator("p").evaluate((el) => {
+    if (el.firstChild) el.firstChild.textContent = "Checked bag fees may apply";
+  });
+  await expect(market.locator(".ticket-terms")).toHaveCount(0);
+});
+
+test("Trip.com reader isolates one selected fare and rejects conditional or partial rules", async ({ page }) => {
+  await page.route("https://uk.trip.com/flights/quote", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<main>
+      <div role="radio" aria-checked="true">Economy Flex<p>First checked bag included</p><p>Change fee: USD 50 per ticket plus fare difference</p></div>
+      <div role="radio" aria-checked="false">Economy Light<p>Non-refundable</p></div>
+    </main>`,
+    }),
+  );
+  await page.goto("https://uk.trip.com/flights/quote");
+  const read = async () => ticketDisclosures(await page.evaluate(visibleFareStatements));
+  expect(await read()).toEqual(["First checked bag included", "Change fee: USD 50 per ticket plus fare difference"]);
+  await page.locator("[aria-checked=true]").evaluate((el) => el.setAttribute("aria-checked", "false"));
+  expect(await read()).toEqual([]);
+  await page
+    .locator("p")
+    .last()
+    .evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    });
+  expect(await read()).toEqual(["Non-refundable"]);
+  await page
+    .locator("p")
+    .last()
+    .evaluate((el) => el.append(" for members only"));
+  expect(await read()).toEqual([]);
+});

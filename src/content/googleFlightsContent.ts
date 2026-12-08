@@ -21,6 +21,7 @@ import {
   inferGoogleFlightsCurrency,
   isGoogleFlightsPanelPageUrl,
   normalizeGoogleFlightsCurrency,
+  parseBookingOption,
   parseBookingOptions as parseGoogleFlightsBookingOptions,
   parseGoogleFlightsCountryInput,
   parseGoogleFlightsMatrixSearch,
@@ -50,6 +51,7 @@ import {
   skyscannerSearchResultRows,
 } from "../shared/skyscannerBooking";
 import { DEFAULT_SETTINGS, loadSettings, mergeSettings, SETTINGS_KEY } from "../shared/storage";
+import { ticketDisclosures, visibleFareStatements } from "../shared/ticketTerms";
 import { listenForToolbarPanel } from "../shared/toolbarPanel";
 import type { AppLanguage } from "../shared/types";
 import {
@@ -1082,15 +1084,27 @@ function installPanel(): void {
 function installObserver(): void {
   const schedule = boundedDebounce(scheduleRender, 250, 1000);
   const observer = new MutationObserver((mutations) => {
-    if (mutations.every(isOwnSearchAnnotationMutation)) return;
+    if (
+      mutations.every(
+        (mutation) =>
+          isOwnSearchAnnotationMutation(mutation) ||
+          ((mutation.type === "characterData" ||
+            (mutation.type === "attributes" && mutation.attributeName !== "data-travelimpactmodelwebsiteurl")) &&
+            !(mutation.target instanceof Element ? mutation.target : mutation.target.parentElement)?.closest(
+              ".gN1nAc",
+            )),
+      )
+    )
+      return;
     invalidateInferredCurrencyCache();
     schedule();
   });
   observer.observe(document.documentElement, {
     childList: true,
     subtree: true,
+    characterData: true,
     attributes: true,
-    attributeFilter: ["data-travelimpactmodelwebsiteurl"],
+    attributeFilter: ["data-travelimpactmodelwebsiteurl", "hidden", "aria-hidden"],
   });
   installNavigationObserver(schedule);
   window.addEventListener("focus", schedule);
@@ -1562,7 +1576,24 @@ function renderInlineBookingComparison(): void {
           .join("")}</select>
         <div class="chips">${selected.map((code) => `<button data-action="remove-country" data-code="${code}" aria-label="${escapeHtml(translate("removeAirportCode", { code: panelCountryDisplayName(code) }))}" ${disabled}><span aria-hidden="true">${flagEmoji(code)}</span> ${escapeHtml(code)} ×</button>`).join("")}</div>
         <div class="presets">${(["country-recommended", "country-all", "country-clear"] as const).map((val, i) => `<button data-action="${val}" ${disabled}>${escapeHtml(translate((["recommended", "allUseful", "clear"] as const)[i]))}</button>`).join("")}</div></div></details>`;
-      const markets = [...state.results].sort(compareCountryResultDisplayOrder).map((result) => {
+      const local = currentCountryCode();
+      const live = new Map<string, string[]>();
+      const offerKey = (offer: CountryResult["options"][number]) =>
+        JSON.stringify([offer.provider, offer.currency, offer.price, offer.bookingUrl ?? ""]);
+      for (const row of document.querySelectorAll<HTMLElement>("main .gN1nAc,[role=main] .gN1nAc")) {
+        if (!row.getClientRects().length) continue;
+        const option = parseBookingOption(row, location.href);
+        if (!option) continue;
+        const key = offerKey(option);
+        live.set(key, live.has(key) ? [] : ticketDisclosures(visibleFareStatements(row)));
+      }
+      // A live disclosure is useful even before the first country comparison.
+      const results = state.results.length
+        ? state.results
+        : [...live.values()].some((terms) => terms.length)
+          ? [parseCurrentBookingPage()]
+          : [];
+      const markets = [...results].sort(compareCountryResultDisplayOrder).map((result) => {
         const best = result.cheapest;
         const offers = result.options
           .map((option) => {
@@ -1571,11 +1602,21 @@ function renderInlineBookingComparison(): void {
               option.bookingUrl && /^https?:\/\//i.test(option.bookingUrl)
                 ? `<a href="${escapeHtml(option.bookingUrl)}" target="_blank" rel="noopener noreferrer">${name}</a>`
                 : name;
-            return `<div class="offer"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}</div>`;
+            const terms = result.country === local ? live.get(offerKey(option)) : undefined;
+            const disclosure = terms?.length
+              ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`
+              : "";
+            return `<div class="offer"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${disclosure}</div>`;
           })
           .join("");
-        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span>${escapeHtml(panelCountryDisplayName(result.country))}</span></span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b>${escapeHtml(best?.priceText || "—")}</b></summary>
-          <div class="offer-list">${offers}<div class="result-actions"><a href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(translate("openCountryPage"))}</a></div></div></details>`;
+        const countryLink = /^https?:\/\//i.test(result.url) ? escapeHtml(result.url) : "";
+        const countryLabel = escapeHtml(translate("openCountryPage"));
+        const price =
+          best?.priceText && countryLink
+            ? `<a class="market-price" href="${countryLink}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(best.priceText)} · ${countryLabel} · ${escapeHtml(panelCountryDisplayName(result.country))}">${escapeHtml(best.priceText)}</a>`
+            : `<b>${escapeHtml(best?.priceText || "—")}</b>`;
+        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span>${escapeHtml(panelCountryDisplayName(result.country))}</span></span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small>${price}</summary>
+          <div class="offer-list">${offers}${!best?.priceText && countryLink ? `<a href="${countryLink}" target="_blank" rel="noopener noreferrer">${countryLabel}</a>` : ""}</div></details>`;
       });
       const firstPrice = state.results[0]?.cheapest;
       const samePrice =

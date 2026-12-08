@@ -30,7 +30,7 @@ export function updateBookingInsight(
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>
       :host {
-        container-type:inline-size;display:block; margin:8px 0; font:inherit; font-size:13px; line-height:1.4; color:inherit;
+        container-type:inline-size;display:block; margin:8px 0; font:inherit; font-size:14px; line-height:1.4; color:inherit;
         --line:color-mix(in srgb,currentColor 22%,transparent);
         --wash:color-mix(in srgb,currentColor 6%,transparent);
         --accent:var(--gm3-sys-color-primary,var(--gm-colortextbutton-ink-color,#1a73e8));
@@ -44,10 +44,10 @@ export function updateBookingInsight(
       :focus-visible {outline:2px solid currentColor;outline-offset:1px}
       .editor > summary,button,select {border:1px solid var(--line);border-radius:100px;background:transparent;font:inherit;color:inherit}
       .comparison {border:1px solid var(--line);border-radius:10px}
-      header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:6px 16px}
-      .headline {display:inline-flex;align-items:center;gap:8px;padding:4px 0;border:0;font-size:14px;font-weight:500}
+      header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 16px}
+      .headline {display:inline-flex;align-items:center;gap:8px;padding:4px 0;border:0;font-size:16px;font-weight:600}
       .headline:disabled {cursor:default;opacity:1}
-      .headline img {border-radius:4px}
+      .headline img {border-radius:4px;flex:none}
       summary:hover,button:enabled:hover {background:var(--wash)}
       .headline:enabled::after,.result > summary::before,.editor > summary::after,.more > summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);align-self:center;margin:-3px 3px 0}
       .headline[aria-expanded=true]::after,details[open] > summary::after,details[open] > summary::before {transform:rotate(225deg);margin-top:3px}
@@ -67,12 +67,15 @@ export function updateBookingInsight(
       .tools {margin-inline-start:auto}
       @container(max-width:30rem){header {padding-inline:10px}.tools {margin-inline-start:0}section {padding-inline:10px}}
       .result {border-top:1px solid var(--line)}
-      .result > summary {display:grid;grid-template-columns:10px fit-content(40%) minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 0}
-      .market {display:flex;align-items:center;gap:6px;min-width:0;font-weight:500}
+      .result > summary {display:grid;grid-template-columns:10px fit-content(40%) minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 0}
+      .market {display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:550}
       .market i {font:normal 14px/1 system-ui}
       .market span,.result > summary small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       small,.cache-note {opacity:.8}
-      .result b,.offer b {font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .result > summary small {font-size:14px;opacity:1}
+      .market-price {text-decoration:none}
+      .market-price:hover,.market-price:focus-visible {text-decoration:underline}
+      .result b,.offer b,.market-price {font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
       .offer-list {border-inline-start:2px solid var(--line);margin:0 0 6px 18px;padding-inline-start:10px}
       .offer {display:grid;grid-template-columns:minmax(0,1fr) auto max-content;gap:0 8px;align-items:baseline;padding:2px 0}
       .offer > span {grid-area:1/1;overflow-wrap:anywhere}
@@ -84,12 +87,13 @@ export function updateBookingInsight(
         .offer .fee > summary {grid-area:2/1/3/-1;justify-self:start}
       }
       .fee > summary {grid-area:1/2;font-size:12px;text-decoration:underline}
+      .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
       .fee-body {grid-column:1/-1;overflow-wrap:anywhere;padding:4px 0}
       .fee:not([open]) > .fee-body {display:none}
       .rule + .rule {margin-top:4px}.rule small {display:block}
       .result-actions,.more > summary {font-size:12px;padding:3px 0}
       .cache-note {margin:3px 0 0}
-    </style><div class="comparison"><header><button type="button" class="headline" aria-controls="market-results" aria-expanded="true"><img src="${mooFlightsPanelIconUrl()}" alt="MooFlights" width="18" height="18"><span class="title"></span></button><div class="tools"></div></header><section id="market-results"></section></div>`;
+    </style><div class="comparison"><header><button type="button" class="headline" aria-controls="market-results" aria-expanded="true"><img src="${mooFlightsPanelIconUrl()}" alt="MooFlights" width="24" height="24"><span class="title"></span></button><div class="tools"></div></header><section id="market-results"></section></div>`;
   }
   if (host.nextElementSibling !== first) first.before(host);
   const root = host.shadowRoot;
