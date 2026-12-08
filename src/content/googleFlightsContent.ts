@@ -1628,7 +1628,7 @@ function renderInlineBookingComparison(): void {
             : `<b>${escapeHtml(best?.priceText || "—")}</b>`;
         const current =
           result.country === local && isRealCountryCode(local)
-            ? `<span class="current-market">· ${escapeHtml(translate("current"))}</span>`
+            ? `<span class="current-market">${escapeHtml(translate("current"))}</span>`
             : "";
         return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span>${escapeHtml(panelCountryDisplayName(result.country))}</span>${current}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small>${price}</summary>
           <div class="offer-list">${offers}${!best?.priceText && countryLink ? `<a href="${countryLink}" target="_blank" rel="noopener noreferrer">${countryLabel}</a>` : ""}</div></details>`;
@@ -1645,7 +1645,7 @@ function renderInlineBookingComparison(): void {
       const visibleCount = samePrice ? 0 : 3;
       const more =
         markets.length > visibleCount
-          ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length - visibleCount }))}</summary>${markets.slice(visibleCount).join("")}</details>`
+          ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length }))}</summary>${markets.slice(visibleCount).join("")}</details>`
           : "";
       return {
         controls: editor + action,

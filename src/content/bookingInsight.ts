@@ -1,4 +1,4 @@
-import { mooFlightsPanelIconUrl } from "./panelChrome";
+import { mooFlightsMinimizedIconUrl, mooFlightsPanelIconUrl } from "./panelChrome";
 
 export const BOOKING_INSIGHT_ID = "mooflights-booking-insight";
 
@@ -45,7 +45,7 @@ export function updateBookingInsight(
       .editor > summary,button,select {border:1px solid var(--line);border-radius:100px;background:transparent;font:inherit;color:inherit}
       .comparison {border:1px solid var(--booking-outline,var(--line));border-bottom-width:var(--booking-seam,1px);border-radius:12px 12px 0 0}
       header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 24px}
-      .headline {display:inline-flex;align-items:center;gap:24px;padding:4px 0;border:0;font-size:var(--seller-size,16px);font-weight:var(--seller-weight,400);line-height:var(--seller-leading,normal)}
+      .headline {display:inline-flex;align-items:center;gap:27px;padding:4px 0;border:0;font-size:var(--seller-size,16px);font-weight:var(--seller-weight,400);line-height:var(--seller-leading,normal)}
       .headline:disabled {cursor:default;opacity:1}
       .headline img {display:block;object-fit:contain;flex:none}
       summary:hover,button:enabled:hover {background:var(--wash)}
@@ -59,7 +59,7 @@ export function updateBookingInsight(
       option {color:CanvasText;background:Canvas}
       button:disabled,select:disabled {opacity:.5}
       .tools,.chips,.presets,.comparison-progress-content,.result-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-      .actions .wide {min-inline-size:144px;min-block-size:32px;padding:3px 16px;border-color:var(--booking-outline,var(--line));color:var(--accent);font-weight:500;letter-spacing:.02em}
+      .actions .wide {min-inline-size:154px;min-block-size:32px;padding:3px 16px;border-color:var(--booking-outline,var(--line));color:var(--accent);font-weight:400;letter-spacing:.02em}
       .editor > summary,.more > summary {display:inline-flex;align-items:center;gap:6px}
       .editor[open] {width:100%}
       .picker {display:grid;gap:6px;padding:7px 0}.picker select {max-width:100%;width:fit-content}
@@ -69,7 +69,7 @@ export function updateBookingInsight(
       .result {border-top:1px solid var(--line)}
       .result > summary {display:grid;grid-template-columns:10px fit-content(52%) minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 0}
       .market {display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:500}
-      .market .current-market {font-size:12px;font-weight:400;opacity:.8;flex:none}
+      .market .current-market {font-size:12px;font-weight:400;opacity:.85;flex:none;border:1px solid var(--line);border-radius:4px;padding:0 4px}
       @container(max-width:24rem){
         .market:has(.current-market) {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px}
         .current-market {grid-column:2}
@@ -77,8 +77,8 @@ export function updateBookingInsight(
       .market i {font:normal 14px/1 system-ui}
       .market span,.result > summary small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       small,.cache-note {opacity:.8}
-      .result > summary small {font-size:14px;opacity:1}
-      .market-price {text-decoration:none}
+      .result > summary small {font-size:14px;opacity:.78}
+      .market-price,.market-price:visited {color:inherit;text-decoration:none}
       .market-price.lowest,.market-price.lowest:visited {color:var(--lowest)}
       .market-price:hover,.market-price:focus-visible {text-decoration:underline}
       .result b,.offer b,.market-price {font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -92,14 +92,15 @@ export function updateBookingInsight(
         .offer-list .offer > b {grid-area:1/2}
         .offer .fee > summary {grid-area:2/1/3/-1;justify-self:start}
       }
-      .fee > summary {grid-area:1/2;font-size:12px;text-decoration:underline}
+      .fee > summary {grid-area:1/2;font-size:14px;text-decoration:underline}
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
       .fee-body {grid-column:1/-1;overflow-wrap:anywhere;padding:4px 0}
       .fee:not([open]) > .fee-body {display:none}
       .rule + .rule {margin-top:4px}.rule small {display:block}
-      .result-actions,.more > summary {font-size:12px;padding:3px 0}
+      .result-actions {font-size:12px;padding:3px 0}
+      .more > summary {width:100%;min-height:44px;border-top:1px solid var(--line);padding:6px 0;font-size:14px;font-weight:500}
       .cache-note {margin:3px 0 0}
-    </style><div class="comparison"><header><button type="button" class="headline" aria-controls="market-results" aria-expanded="true"><img src="${mooFlightsPanelIconUrl()}" alt="" width="32" height="32"><span>MooFlights</span></button><div class="tools"></div></header><section id="market-results"></section></div>`;
+    </style><div class="comparison"><header><button type="button" class="headline" aria-controls="market-results" aria-expanded="true"><img src="${mooFlightsPanelIconUrl()}" srcset="${mooFlightsMinimizedIconUrl()} 2x" alt="" width="32" height="32"><span></span></button><div class="tools"></div></header><section id="market-results"></section></div>`;
   }
   if (host.nextElementSibling !== first) first.before(host);
   // The seller label can use a different typeface and ink than the list container.
@@ -138,7 +139,8 @@ export function updateBookingInsight(
   const samePage = host.dataset.page === pageKey;
   if (!samePage) results.hidden = false;
   host.dataset.page = pageKey;
-  toggle.setAttribute("aria-label", `MooFlights · ${label}`);
+  const title = toggle.querySelector("span");
+  if (title && title.textContent !== label) title.textContent = label;
   toggle.title = freshness || label;
   if (freshness) toggle.setAttribute("aria-description", freshness);
   else toggle.removeAttribute("aria-description");

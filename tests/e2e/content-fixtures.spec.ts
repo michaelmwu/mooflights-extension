@@ -65,6 +65,7 @@ test("compares the selected itinerary across country markets and sellers inline"
     content: ".gN1nAc { display:block; border:1px solid #888 } .ogfYpf {font-family:Arial,sans-serif}",
   });
   const insight = page.locator("main #mooflights-booking-insight");
+  await expect(insight.getByRole("button", { name: "Compare with MooFlights", exact: true })).toBeVisible();
   const editor = insight.locator(".editor");
   await editor.locator("summary").press("Enter");
   await editor.getByLabel("Add a country").selectOption("CA");
@@ -127,7 +128,7 @@ for (const tied of [true, false]) {
     await expect(insight.locator(".market-price.lowest")).toHaveCount(tied ? 0 : 1);
     if (!tied) await expect(insight.locator(".market-price.lowest")).toHaveText("$870");
     const extra = insight.locator(".more > summary");
-    await expect(extra).toHaveText(tied ? "Same lowest price · $950 in 4 markets" : "Show 1 more");
+    await expect(extra).toHaveText(tied ? "Same lowest price · $950 in 4 markets" : "Show all 4 countries");
     await expect(insight.locator(".result:visible")).toHaveCount(tied ? 0 : 3);
     if (!tied) {
       const rows = insight.locator(".result:visible > summary");
@@ -136,6 +137,7 @@ for (const tied of [true, false]) {
       await page.setViewportSize({ width: 390, height: 800 });
       expect(new Set(await positions()).size).toBe(3);
     }
+    expect(await extra.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     await extra.press("Enter");
     await expect(insight.locator(".result:visible")).toHaveCount(4);
   });
