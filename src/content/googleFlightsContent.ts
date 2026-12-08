@@ -200,9 +200,16 @@ function agencyPolicyDetails(seller: string, market: string): string {
   );
   const tr = t();
   const key = escapeHtml(JSON.stringify([market, seller]));
-  const feeLabel = escapeHtml(tr("feeShort"));
+
   const published = policy?.rules.filter((rule) => rule.status === "published");
   if (!policy || !published?.length) return "";
+  const first = published[0];
+  const feeLabel =
+    published.length === 1
+      ? tr(first.action === "change" ? "agencyChangeFee" : "agencyCancelFee", {
+          price: `${policy.currency} ${first.amount}`,
+        })
+      : tr("agencyPolicies");
   const rules = published
     .map((rule) => {
       const quote = `${policy.currency} ${rule.amount} / ${rule.unit}${rule.maxPerBooking !== undefined ? ` (max ${policy.currency} ${rule.maxPerBooking} / booking)` : ""}`;
@@ -216,7 +223,7 @@ function agencyPolicyDetails(seller: string, market: string): string {
     )
     .join(" · ");
   const body = `${rules}<small>${links}</small>`;
-  return `<details class="fee" data-key="fee:${key}"><summary aria-label="${escapeHtml(tr("agencyPolicies"))} · ${escapeHtml(seller)}">${feeLabel}</summary><div class="fee-body">${body}</div></details>`;
+  return `<details class="fee" data-key="fee:${key}"><summary aria-label="${escapeHtml(tr("agencyPolicies"))} · ${escapeHtml(seller)}">${escapeHtml(feeLabel)}</summary><div class="fee-body">${body}</div></details>`;
 }
 
 const panelUi = loadPanelUiState();
@@ -1536,9 +1543,7 @@ function renderInlineBookingComparison(): void {
   updateBookingInsight(
     state.pageKey,
     translate("bookingMarkets"),
-    state.results.length
-      ? translate("comparedShort", { count: state.results.length })
-      : translate("selectedShort", { count: selected.length }),
+    cacheNoticeText(),
     () => {
       const action = renderComparisonAction({
         action: "compare-countries",
@@ -1560,13 +1565,17 @@ function renderInlineBookingComparison(): void {
       const markets = [...state.results].sort(compareCountryResultDisplayOrder).map((result) => {
         const best = result.cheapest;
         const offers = result.options
-          .map(
-            (option) =>
-              `<div class="offer"><span>${escapeHtml(option.provider)}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}</div>`,
-          )
+          .map((option) => {
+            const name = escapeHtml(option.provider);
+            const seller =
+              option.bookingUrl && /^https?:\/\//i.test(option.bookingUrl)
+                ? `<a href="${escapeHtml(option.bookingUrl)}" target="_blank" rel="noopener noreferrer">${name}</a>`
+                : name;
+            return `<div class="offer"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}</div>`;
+          })
           .join("");
         return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span>${escapeHtml(panelCountryDisplayName(result.country))}</span></span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b>${escapeHtml(best?.priceText || "—")}</b></summary>
-          <div class="offer-list">${offers}${renderResultActions(result)}</div></details>`;
+          <div class="offer-list">${offers}<div class="result-actions"><a href="${escapeHtml(result.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(translate("openCountryPage"))}</a></div></div></details>`;
       });
       const firstPrice = state.results[0]?.cheapest;
       const samePrice =
@@ -1580,9 +1589,12 @@ function renderInlineBookingComparison(): void {
       const visibleCount = samePrice ? 0 : 3;
       const more =
         markets.length > visibleCount
-          ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length - visibleCount }))}</summary><div class="market-grid">${markets.slice(visibleCount).join("")}</div></details>`
+          ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length - visibleCount }))}</summary>${markets.slice(visibleCount).join("")}</details>`
           : "";
-      return `<div class="tools">${editor}${action}</div>${escapeHtml(state.error)}${renderComparisonNotice()}<div class="market-grid">${markets.slice(0, visibleCount).join("")}</div>${more}${renderCacheNotice()}`;
+      return {
+        controls: editor + action,
+        results: escapeHtml(state.error) + renderComparisonNotice() + markets.slice(0, visibleCount).join("") + more,
+      };
     },
     (root) => {
       installPanelDelegates(root);
@@ -1990,12 +2002,17 @@ function focusCountrySearch(): void {
   getShadowRoot()?.querySelector<HTMLInputElement>('[data-role="country-search"]')?.focus();
 }
 
-function renderCacheNotice(now = Date.now()): string {
+function cacheNoticeText(now = Date.now()): string {
   if (!state.resultsCachedAt || state.results.length === 0) return "";
   const minutes = Math.max(0, Math.floor((now - state.resultsCachedAt) / 60000));
   const translate = t();
   const age = minutes <= 0 ? translate("justNow") : translate("minutesAgo", { count: minutes });
-  return `<p class="cache-note">${escapeHtml(translate("cachedCountryComparison", { age }))}</p>`;
+  return translate("cachedCountryComparison", { age });
+}
+
+function renderCacheNotice(): string {
+  const text = cacheNoticeText();
+  return text ? `<p class="cache-note">${escapeHtml(text)}</p>` : "";
 }
 
 function renderComparisonNotice(): string {

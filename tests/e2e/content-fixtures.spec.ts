@@ -61,7 +61,6 @@ test("compares the selected itinerary across country markets and sellers inline"
   await routeGoogleFlightsBookingFixtures(context);
   await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
   const insight = page.locator("main #mooflights-booking-insight");
-  await insight.locator("summary").first().press("Enter");
   const editor = insight.locator(".editor");
   await editor.locator("summary").press("Enter");
   await editor.getByLabel("Add a country").selectOption("CA");
@@ -76,6 +75,12 @@ test("compares the selected itinerary across country markets and sellers inline"
   await expect(za.locator(".offer-list")).toBeHidden();
   await za.locator("summary").first().press("Enter");
   await expect(za.locator(".offer-list")).toContainText("$1,300");
+  await expect(za.getByRole("link", { name: "South Africa Deals", exact: true })).toHaveAttribute("href", /cheap/);
+  await insight.locator(".headline").click();
+  await expect(za).toBeHidden();
+  await expect(editor.locator("summary")).toBeVisible();
+  await insight.locator(".headline").click();
+  await expect(za).toBeVisible();
 });
 
 for (const tied of [true, false]) {
@@ -88,7 +93,6 @@ for (const tied of [true, false]) {
     await routeGoogleFlightsBookingFixtures(context);
     await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
     const insight = page.locator("#mooflights-booking-insight");
-    await insight.locator("summary").first().click();
     const compare = insight.getByRole("button", { name: "Compare", exact: true });
     await compare.click();
     await expect(insight.locator(".result")).toHaveCount(4);
@@ -99,7 +103,7 @@ for (const tied of [true, false]) {
     if (!tied) {
       const rows = insight.locator(".result:visible > summary");
       const positions = () => rows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
-      expect(new Set(await positions()).size).toBe(1);
+      expect(new Set(await positions()).size).toBe(3);
       await page.setViewportSize({ width: 390, height: 800 });
       expect(new Set(await positions()).size).toBe(3);
     }
@@ -139,12 +143,12 @@ test("reads an offline agency policy only for its seller and market", async ({
   await routeGoogleFlightsBookingFixtures(context);
   await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
   const insight = page.locator("#mooflights-booking-insight");
-  await insight.locator("summary").first().click();
   await insight.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(insight.locator('[data-key="market:ZA"]')).toBeVisible();
   const market = insight.locator('[data-key="market:US"]');
   await market.locator("summary").first().click();
   await market.getByLabel("Agency fee policies · Example Travel").click();
+  await expect(market.locator(".fee > summary")).toHaveText("Agency change fee USD 25");
   const priceEdges = await market
     .locator(".offer > b")
     .evaluateAll((prices) => prices.map((price) => price.getBoundingClientRect().right));
