@@ -147,7 +147,30 @@ In **Actions → Chrome Web Store Submission → Run workflow**, select `main`, 
 
 A dry run verifies the archive and previews the request without authenticating to Google. Enable **status_only** on `main` to verify authentication and check the store listing without a release tag or upload. For local CLI use, the submission script also accepts the existing client ID, client secret, and refresh token as an alternative to `CHROME_WEBSTORE_ACCESS_TOKEN`.
 
-Firefox Add-ons signing and submission are manual. GitHub releases contain an unsigned XPI for submission or testing. The extension build must not read `.env`.
+### Firefox Add-ons
+
+Create the first public listing in the [Firefox Add-ons Developer Hub](https://addons.mozilla.org/developers/).
+Prepare both the published XPI and a matching reviewer source archive with build instructions:
+
+```sh
+bash scripts/prepare-firefox-submission.sh v0.0.11 artifacts/firefox-submission-0.0.11
+```
+
+Upload the XPI and source ZIP to the listing. Use the `AGPL-3.0-only` license and keep the add-on ID
+`extension@mooflights.com`. Use the project's [privacy policy](./PRIVACY.md) for the listing.
+
+After the first listing is approved, add Mozilla's API credentials to the `firefox-addons` GitHub Actions environment
+as secrets named `JWT_ISSUER` and `JWT_SECRET`, then set the repository Actions variable `FIREFOX_ADDONS_AUTO_SUBMIT`
+to `true`. The environment accepts only `main`.
+
+Once enabled, publishing a stable GitHub release queues Firefox submission on `main`. Releases published by the
+packaging workflow dispatch the submission directly after attaching the assets. Drafts and prereleases are excluded.
+The submission verifies the release XPI, lints it with Mozilla's `web-ext`, and uploads the package and matching
+source archive for review. The workflow reports submission, while Mozilla handles signing and review.
+To check or retry a published release, run **Firefox Add-ons Submission** on `main` with the release tag.
+The dry-run option defaults to on and does not contact Mozilla.
+
+The extension build must not read `.env`.
 
 ## Stable Unpacked Extension Path
 

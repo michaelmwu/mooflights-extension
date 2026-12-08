@@ -2,7 +2,7 @@
 
 Last updated: December 8, 2026
 
-This policy applies to the current MooFlights browser extension.
+This policy applies to the MooFlights browser extension for Chrome and Firefox.
 
 ## Data The Extension Handles
 
@@ -15,6 +15,7 @@ Depending on the page and features you use, this can include:
   codes, prices, currencies, passenger counts, and derived route distances.
 - Google Flights booking-page offers visible in your browser, including prices, booking options, selected country
   markets, and temporary comparison results.
+- Skyscanner flight details and booking offers visible in your browser.
 - Extension settings, such as preferred providers, hidden providers, frequent-flyer program preferences, Google Flights
   country selections, airport-helper filters, and debug settings.
 
@@ -38,9 +39,9 @@ requirements.
 
 ## Storage And Retention
 
-Extension settings and short-lived helper caches are stored locally with Chrome extension storage on your device.
+Extension settings and short-lived helper caches are stored locally in browser extension storage on your device.
 Cached data is used to keep the extension responsive and avoid repeated page work. You can remove locally stored
-extension data by clearing the extension's site/app data in Chrome or uninstalling the extension.
+extension data by uninstalling the extension or using your browser's available extension data controls.
 
 ## Network Requests And Sharing
 
@@ -56,7 +57,7 @@ Without this opt-in, the extension sends neither flight observations nor usage e
 
 The extension does make normal browser requests needed for its current features:
 
-- It runs on ITA Matrix and Google Flights pages you visit and may open temporary Google Flights tabs for selected
+- It runs on ITA Matrix, Google Flights, and Skyscanner pages you visit and may open temporary Google Flights tabs for selected
   country comparisons.
 - It fetches public foreign-exchange rate data from `https://cdn.jsdelivr.net/*` and `https://api.fxratesapi.com/*` to
   support approximate currency conversion in mileage estimates.
@@ -64,7 +65,7 @@ The extension does make normal browser requests needed for its current features:
   crediting links, those destination websites receive the URL and request information needed to load their pages.
 
 Mu Travel LLC does not sell the personal data handled by the extension. Mu Travel LLC does not share that data with third
-parties except when you choose to open a third-party website from the extension, or when Chrome and the websites you
+parties except when you choose to open a third-party website from the extension, or when your browser and the websites you
 visit necessarily process normal browser requests.
 
 Third-party websites are governed by their own privacy policies.
@@ -77,7 +78,7 @@ The extension requests only the permissions needed for the current feature set:
 - Optional host access to the history API origin you explicitly configure and approve.
 - `activeTab` and `scripting` let the toolbar popup inspect a selected fare or a highlighted rule on a Trip.com flights tab while the popup is open. Ticket disclosures stay in memory on your device.
 - `clipboardWrite` for user-triggered copy actions.
-- Host access for ITA Matrix, Google Flights, public FX-rate sources, and bundled runtime pages listed in the extension
+- Host access for ITA Matrix, Google Flights, Skyscanner, public FX-rate sources, and bundled runtime pages listed in the extension
   manifest.
 
 ## Contact
