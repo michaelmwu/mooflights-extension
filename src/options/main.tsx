@@ -1,6 +1,6 @@
 import "../shared/firefoxChromeCompat";
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   airportAreaFromSearchValue,
@@ -8,6 +8,10 @@ import {
   airportAreaSearchValue,
   countryDisplayName,
 } from "../shared/airports";
+import { type HistoryDeletionRequest, validatedHistoryDeletionRequest } from "../shared/communityDataManagement";
+import { COMMUNITY_CONSENT_VERSION, DEFAULT_HISTORY_API_ORIGIN, historyBaseUrl } from "../shared/communityHistory";
+import { communityPermissions, supportsNativeDataConsent } from "../shared/communityPermissions";
+import { COMMUNITY_PROMPT_KEY } from "../shared/communitySettings";
 import { flagEmoji } from "../shared/flags";
 import { DEFAULT_GOOGLE_FLIGHTS_COUNTRY_CODES, parseGoogleFlightsCountryInput } from "../shared/googleFlightsBooking";
 import {
@@ -25,16 +29,24 @@ import {
   uniqueMileageProgramOptions,
 } from "../shared/mileageEarnings";
 import { ALWAYS_SHOWN_PROVIDER_IDS, LOCAL_PROVIDERS, providerConfidence } from "../shared/providers";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "../shared/storage";
+import { DEFAULT_SETTINGS, loadSettings, mergeSettings, SETTINGS_KEY, saveSettings } from "../shared/storage";
 import type { AirportFilters, ExtensionSettings } from "../shared/types";
+import { CommunityIcon } from "../ui/CommunityIcon";
 import "./options.css";
+import "../ui/communityConsent.css";
 
 function Options(): React.ReactElement {
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
+  const latestSettings = useRef(settings);
   const [programSearch, setProgramSearch] = useState("");
   const [googleFlightsCountrySearch, setGoogleFlightsCountrySearch] = useState("");
+  const [historyUrl, setHistoryUrl] = useState(DEFAULT_HISTORY_API_ORIGIN);
+  const [historyStatus, setHistoryStatus] = useState("");
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [deletionRequest, setDeletionRequest] = useState<HistoryDeletionRequest | null>(null);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [nativeDataConsent, setNativeDataConsent] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const t = useMemo(() => createTranslator(settings.language), [settings.language]);
   const airportAreas = useMemo(() => airportAreaOptions(settings.language), [settings.language]);
   const googleFlightsCountries = useMemo(
@@ -50,13 +62,35 @@ function Options(): React.ReactElement {
   );
 
   useEffect(() => {
-    void loadSettings().then(
-      (loadedSettings) => {
-        setSettings(loadedSettings);
-        setSettingsLoaded(true);
-      },
-      () => setSettingsLoaded(true),
-    );
+    void Promise.all([loadSettings(), supportsNativeDataConsent()]).then(([next, nativeConsent]) => {
+      setNativeDataConsent(nativeConsent);
+      latestSettings.current = next;
+      setSettings(next);
+      setHistoryUrl(next.communityHistory.baseUrl || DEFAULT_HISTORY_API_ORIGIN);
+      setHistoryLoaded(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    function syncSharing(changes: Record<string, chrome.storage.StorageChange>, area: string): void {
+      if (area !== "local" || !changes[SETTINGS_KEY]) return;
+      const { communityHistory } = mergeSettings(changes[SETTINGS_KEY].newValue);
+      const current = latestSettings.current;
+      if (
+        communityHistory.enabled === current.communityHistory.enabled &&
+        communityHistory.consentVersion === current.communityHistory.consentVersion &&
+        communityHistory.baseUrl === current.communityHistory.baseUrl
+      )
+        return;
+      if (communityHistory.baseUrl !== current.communityHistory.baseUrl) {
+        setHistoryUrl(communityHistory.baseUrl || DEFAULT_HISTORY_API_ORIGIN);
+      }
+      const next = { ...current, communityHistory };
+      latestSettings.current = next;
+      setSettings(next);
+    }
+    chrome.storage.onChanged.addListener(syncSharing);
+    return () => chrome.storage.onChanged.removeListener(syncSharing);
   }, []);
 
   useEffect(() => {
@@ -65,10 +99,94 @@ function Options(): React.ReactElement {
   }, [settings.language, t]);
 
   async function persist(next: ExtensionSettings): Promise<void> {
+    latestSettings.current = next;
     setSettings(next);
     await saveSettings(next);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1200);
+  }
+
+  async function enableHistory(enabled: boolean): Promise<void> {
+    setHistoryStatus("");
+    if (!enabled) {
+      await persist({ ...settings, communityHistory: { ...settings.communityHistory, enabled: false } });
+      return;
+    }
+    const baseUrl = historyBaseUrl(historyUrl);
+    if (!baseUrl) {
+      setHistoryStatus(t("historyInvalidUrl"));
+      return;
+    }
+    setHistoryBusy(true);
+    try {
+      const granted = await chrome.permissions.request(communityPermissions(baseUrl, nativeDataConsent));
+      if (!granted) {
+        setHistoryStatus(t("historyPermissionDenied"));
+        return;
+      }
+      const resumed = await chrome.runtime.sendMessage({ command: "resumeHistorySharing", baseUrl });
+      if (!resumed?.ok) throw new Error("Could not resume sharing.");
+      await persist({
+        ...latestSettings.current,
+        communityHistory: { enabled: true, consentVersion: COMMUNITY_CONSENT_VERSION, baseUrl },
+      });
+      await chrome.storage.local.set({ [COMMUNITY_PROMPT_KEY]: COMMUNITY_CONSENT_VERSION });
+    } catch {
+      setHistoryStatus(t("historyPermissionDenied"));
+    } finally {
+      setHistoryBusy(false);
+    }
+  }
+
+  async function prepareDeletionRequest(): Promise<void> {
+    setHistoryBusy(true);
+    setHistoryStatus("");
+    setDeletionRequest(null);
+    let sharingOffSaved = false;
+    try {
+      const current = latestSettings.current;
+      await persist({ ...current, communityHistory: { ...current.communityHistory, enabled: false } });
+      sharingOffSaved = true;
+      await chrome.storage.local.set({ [COMMUNITY_PROMPT_KEY]: COMMUNITY_CONSENT_VERSION });
+      const result = await chrome.runtime.sendMessage({
+        command: "prepareHistoryDeletionRequest",
+        baseUrl: current.communityHistory.baseUrl,
+      });
+      if (!result?.ok) throw new Error("Could not prepare request.");
+      if (result.status === "no-contributions") {
+        setHistoryStatus(t("historyNoContributions"));
+      } else {
+        setDeletionRequest(validatedHistoryDeletionRequest(result));
+        setHistoryStatus(t("historyRequestPrepared"));
+      }
+    } catch {
+      if (!sharingOffSaved) {
+        try {
+          const saved = await loadSettings();
+          const restored = { ...latestSettings.current, communityHistory: saved.communityHistory };
+          latestSettings.current = restored;
+          setSettings(restored);
+          sharingOffSaved = !saved.communityHistory.enabled;
+        } catch {
+          // Do not claim that sharing stopped if its saved state cannot be read.
+        }
+        setSaved(false);
+      }
+      setHistoryStatus(t(sharingOffSaved ? "historyRequestFailed" : "historyOptOutFailed"));
+    } finally {
+      setHistoryBusy(false);
+    }
+  }
+
+  async function copyDeletionReference(): Promise<void> {
+    if (!deletionRequest) return;
+    try {
+      await navigator.clipboard.writeText(deletionRequest.requestId);
+      setHistoryStatus(t("historyReferenceCopied"));
+    } catch {
+      // The read-only reference remains selectable if clipboard access fails.
+      document.getElementById("deletion-request-reference")?.focus();
+    }
   }
 
   function setProviderPreference(providerId: string, preference: "preferred" | "hidden", enabled: boolean): void {
@@ -153,7 +271,7 @@ function Options(): React.ReactElement {
   const hiddenProviders = configurableProviders.filter((provider) => settings.hiddenProviderIds.includes(provider.id));
 
   return (
-    <main inert={!settingsLoaded} aria-busy={!settingsLoaded}>
+    <main inert={!historyLoaded} aria-busy={!historyLoaded}>
       <header>
         <div className="title">
           <img src={chrome.runtime.getURL("assets/extension-icons/icon-48.png")} alt="" width="48" height="48" />
@@ -166,6 +284,87 @@ function Options(): React.ReactElement {
       </header>
 
       <MooAccountPanel t={t} />
+
+      <section className="community-card" aria-labelledby="community-heading">
+        <div className="community-heading">
+          <CommunityIcon />
+          <h2 id="community-heading">{t("historyTitle")}</h2>
+          <span className={`community-status${settings.communityHistory.enabled ? " is-enabled" : ""}`}>
+            {t(settings.communityHistory.enabled ? "historySharingOn" : "historySharingOff")}
+          </span>
+        </div>
+        <p className="community-description">{t("historyNote")}</p>
+        <p className="community-retention">{t("historyRetainedStatistics")}</p>
+        <label className="community-toggle">
+          <span>{t("historyConsent")}</span>
+          <input
+            type="checkbox"
+            checked={settings.communityHistory.enabled}
+            disabled={!historyLoaded || historyBusy}
+            onChange={(event) => void enableHistory(event.currentTarget.checked)}
+          />
+        </label>
+        <p className="community-optional">{t("historyOptional")}</p>
+        <div className="community-footer">
+          <a
+            href="https://github.com/michaelmwu/mooflights-extension/blob/main/PRIVACY.md"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("historyDetails")}
+          </a>
+        </div>
+        {historyStatus && (
+          <p className="community-message" role="status">
+            {historyStatus}
+          </p>
+        )}
+        <details className="community-management">
+          <summary>{t("historyManageData")}</summary>
+          <p>{t("historyManagementNote")}</p>
+          <p>{t("historyRetainedStatistics")}</p>
+          <button type="button" disabled={!historyLoaded || historyBusy} onClick={() => void prepareDeletionRequest()}>
+            {t("historyPrepareDeletion")}
+          </button>
+          {deletionRequest && (
+            <div className="community-deletion-reference">
+              <label htmlFor="deletion-request-reference">{t("historyRequestReference")}</label>
+              <input
+                id="deletion-request-reference"
+                type="text"
+                readOnly
+                value={deletionRequest.requestId}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <div className="community-management-actions">
+                <button type="button" onClick={() => void copyDeletionReference()}>
+                  {t("historyCopyReference")}
+                </button>
+                <a
+                  href={`mailto:support@mooflights.com?subject=${encodeURIComponent("MooFlights data deletion request")}&body=${encodeURIComponent(`${t("historyRequestReference")}: ${deletionRequest.requestId}`)}`}
+                >
+                  {t("historyEmailDeletion")}
+                </a>
+              </div>
+            </div>
+          )}
+        </details>
+        {__MOOFLIGHTS_DEV_BUILD__ && (
+          <details className="community-dev">
+            <summary>{t("historyDevelopment")}</summary>
+            <label>
+              {t("historyApiUrl")}
+              <input
+                type="url"
+                value={historyUrl}
+                disabled={!historyLoaded || !!settings.communityHistory.baseUrl || historyBusy}
+                onChange={(event) => setHistoryUrl(event.currentTarget.value)}
+                placeholder="https://…"
+              />
+            </label>
+          </details>
+        )}
+      </section>
 
       <section>
         <h2>{t("general")}</h2>
@@ -483,7 +682,14 @@ function Options(): React.ReactElement {
       </section>
 
       {__MOOFLIGHTS_DEV_BUILD__ ? (
-        <DeveloperBackend settings={settings} setSettings={setSettings} persist={persist} />
+        <DeveloperBackend
+          settings={settings}
+          setSettings={(next) => {
+            latestSettings.current = next;
+            setSettings(next);
+          }}
+          persist={persist}
+        />
       ) : null}
 
       <footer className="legal-footer">Copyright (c) 2026 Mu Travel LLC.</footer>

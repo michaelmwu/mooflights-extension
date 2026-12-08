@@ -9,6 +9,7 @@ import { browserTarget } from "./browser-target.mjs";
 const execFileAsync = promisify(execFile);
 const root = process.cwd();
 const watch = process.argv.includes("--watch");
+const writeMetafiles = process.argv.includes("--metafile");
 const browser = browserTarget();
 const stableDist = process.argv.includes("--stable-dist") || process.env.MOOFLIGHTS_STABLE_EXTENSION_DIST === "1";
 const dist = await distPath();
@@ -169,6 +170,11 @@ function applyBrowserManifest(manifest) {
 
   manifest.host_permissions = hostPermissions;
   manifest.permissions = unique([...(manifest.permissions || []), ...(accountAuth.enabled ? ["identity"] : [])]);
+
+  manifest.optional_host_permissions = unique([
+    ...(manifest.optional_host_permissions || []),
+    ...(devBuild ? ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"] : []),
+  ]);
   manifest.web_accessible_resources = webAccessibleResources;
 
   if (browser !== "firefox") return;
@@ -187,19 +193,23 @@ function applyBrowserManifest(manifest) {
   };
   manifest.permissions = Array.from(new Set([...(manifest.permissions || []), "tabs", ...hostPermissions]));
   delete manifest.host_permissions;
+  manifest.optional_permissions = manifest.optional_host_permissions || [];
+  delete manifest.optional_host_permissions;
   manifest.web_accessible_resources = Array.from(
     new Set(webAccessibleResources.flatMap((entry) => entry.resources || [])),
   );
   manifest.browser_specific_settings = {
     gecko: {
       id: "extension@mooflights.com",
-      data_collection_permissions: accountAuth.enabled
-        ? {
-            optional: ["authenticationInfo", "personallyIdentifyingInfo"],
-          }
-        : {
-            required: ["none"],
-          },
+      data_collection_permissions: {
+        required: ["none"],
+        optional: [
+          "websiteContent",
+          "searchTerms",
+          "technicalAndInteraction",
+          ...(accountAuth.enabled ? ["authenticationInfo", "personallyIdentifyingInfo"] : []),
+        ],
+      },
       strict_min_version: accountAuth.enabled ? "140.0" : "107.0",
     },
   };
@@ -277,7 +287,13 @@ if (watch) {
     `Watching ${browser} extension sources in dev-build mode. Load or reload the unpacked extension from ${dist}.`,
   );
 } else {
-  await Promise.all(entries.map(async (entry) => esbuild.build(await buildEntry(entry))));
+  await Promise.all(
+    entries.map(async (entry) => {
+      const result = await esbuild.build({ ...(await buildEntry(entry)), metafile: writeMetafiles });
+      if (writeMetafiles)
+        await writeFile(resolve(dist, `${entry.outfile}.meta.json`), `${JSON.stringify(result.metafile, null, 2)}\n`);
+    }),
+  );
   await copyStaticFiles();
   console.log(`Wrote ${browser} extension build to ${dist}`);
 }

@@ -1,0 +1,92 @@
+name: Firefox Add-ons Submission
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published stable release tag (vX.Y.Z).
+        required: true
+        type: string
+      dry_run:
+        description: Verify the XPI and prepare reviewer source without submitting.
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Queue Firefox submission on main
+    if: github.event_name == 'release' && !github.event.release.prerelease && vars.FIREFOX_ADDONS_AUTO_SUBMIT == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Dispatch Firefox submission
+        run: |
+          gh workflow run firefox-addons.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f release_tag="$RELEASE_TAG" -f dry_run=false
+
+  submit:
+    name: Validate release and optionally submit to Firefox Add-ons
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: firefox-addons
+    concurrency:
+      group: firefox-addons-${{ inputs.release_tag }}
+      cancel-in-progress: false
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify released Firefox package and prepare reviewer source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          submission_dir="$RUNNER_TEMP/firefox-submission"
+          bash scripts/prepare-firefox-submission.sh "$RELEASE_TAG" "$submission_dir"
+          echo "SUBMISSION_DIR=$submission_dir" >> "$GITHUB_ENV"
+
+      - name: Lint Firefox package
+        run: |
+          npm --min-release-age=7 --ignore-scripts exec --yes --package=web-ext@10.8.0 -- \
+            web-ext lint --no-config-discovery --source-dir "$SUBMISSION_DIR/extension"
+
+      - name: Attach reviewer source archive
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: firefox-reviewer-source
+          path: ${{ env.SUBMISSION_DIR }}/*-source.zip
+          if-no-files-found: error
+
+      - name: Submit the update to Firefox Add-ons
+        if: ${{ !inputs.dry_run }}
+        env:
+          FIREFOX_ADDONS_AUTO_SUBMIT: ${{ vars.FIREFOX_ADDONS_AUTO_SUBMIT }}
+          WEB_EXT_API_KEY: ${{ secrets.JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.JWT_SECRET }}
+        run: |
+          if [[ "$FIREFOX_ADDONS_AUTO_SUBMIT" != true ]]; then
+            echo '::error::Complete the first listing manually before enabling Firefox submissions.'
+            exit 1
+          fi
+          if [[ -z "$WEB_EXT_API_KEY" || -z "$WEB_EXT_API_SECRET" ]]; then
+            echo '::error::Set JWT_ISSUER and JWT_SECRET in the firefox-addons GitHub Actions environment.'
+            exit 1
+          fi
+          npm --min-release-age=7 --ignore-scripts exec --yes --package=web-ext@10.8.0 -- \
+            web-ext sign --no-config-discovery --no-input --channel=listed --approval-timeout=0 \
+            --source-dir "$SUBMISSION_DIR/extension" \
+            --upload-source-code "$SUBMISSION_DIR/mooflights-firefox-${RELEASE_TAG#v}-source.zip"
