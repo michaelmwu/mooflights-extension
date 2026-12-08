@@ -1,3 +1,4 @@
+import type { AgencyPolicy } from "../shared/otaPolicies";
 import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
@@ -181,6 +182,42 @@ const pendingSkyscannerMarketSearches = new Map<
     timeoutId: number;
   }
 >();
+let agencyPolicies: AgencyPolicy[] | null = null;
+let agencyPolicyState: "idle" | "loading" | "ready" | "failed" = "idle";
+
+async function requestAgencyPolicies(): Promise<void> {
+  if (agencyPolicyState === "loading") return;
+  agencyPolicyState = "loading";
+  renderInlineBookingComparison();
+  const result = await safeChromeCall(() => chrome.runtime.sendMessage({ command: "loadAgencyPolicies" }), null);
+  agencyPolicies = Array.isArray(result) ? result : null;
+  agencyPolicyState = agencyPolicies ? "ready" : "failed";
+  renderInlineBookingComparison();
+}
+
+function agencyPolicyDetails(seller: string, market: string): string {
+  const policy = agencyPolicies?.find(
+    (p) => p.market === market && p.seller.toLowerCase() === seller.trim().toLowerCase(),
+  );
+  if (!policy) return "";
+  const rules = policy.rules
+    .map((rule) => {
+      const quote =
+        rule.status === "published"
+          ? `${policy.currency} ${rule.amount} / ${rule.unit}${rule.maxPerBooking !== undefined ? ` (max ${policy.currency} ${rule.maxPerBooking} / booking)` : ""}`
+          : rule.status.replaceAll("_", " ");
+      return `<li>${escapeHtml(rule.action)} · ${escapeHtml(quote)} · ${escapeHtml(rule.scope)}</li>`;
+    })
+    .join("");
+  const sources = policy.sources
+    .map(
+      (url) =>
+        `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(new URL(url).hostname)}</a>`,
+    )
+    .join(" · ");
+  return `<details><summary>${escapeHtml(t()("agencyPolicies"))} · ${escapeHtml(market)}</summary><small>${escapeHtml(t()("agencyPolicyScope"))}</small><ul>${rules}</ul><small>${escapeHtml(policy.checked)} · ${sources}</small></details>`;
+}
+
 const panelUi = loadPanelUiState();
 
 const state: CompareState = {
@@ -1504,13 +1541,18 @@ function renderInlineBookingComparison(): void {
         label: translate("compareCount", { count: countryComparisonDisplayCount(selected) }),
         disabled: !selected.length,
       });
+      let hasAgencies = false;
+      let hasMatch = false;
       const markets = [...state.results]
         .sort(compareCountryResultDisplayOrder)
         .map((result) => {
           const offers = result.options
             .map((option) => {
               const direct = option.isDirect ? ` · ${escapeHtml(translate("direct"))}` : "";
-              return `<li>${escapeHtml(option.provider)} · ${escapeHtml(option.priceText)}${direct}</li>`;
+              const policy = option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country);
+              hasAgencies ||= !option.isDirect;
+              hasMatch ||= Boolean(policy);
+              return `<li>${escapeHtml(option.provider)} · ${escapeHtml(option.priceText)}${direct}${policy}</li>`;
             })
             .join("");
           return `<div class="result"><b>${escapeHtml(panelCountryDisplayName(result.country))}</b>
@@ -1518,7 +1560,11 @@ function renderInlineBookingComparison(): void {
         ${renderResultActions(result)}</div>`;
         })
         .join("");
-      return action + escapeHtml(state.error) + renderComparisonNotice() + renderCacheNotice() + markets;
+      const fees = hasAgencies
+        ? `<button type="button" data-action="agency-policies" ${agencyPolicyState === "loading" ? "disabled" : ""}>${escapeHtml(translate("agencyPolicies"))}</button>
+        ${agencyPolicyState === "failed" ? escapeHtml(translate("agencyPoliciesUnavailable")) : agencyPolicyState === "ready" && !hasMatch ? escapeHtml(translate("agencyPoliciesMissing")) : ""}`
+        : "";
+      return action + fees + escapeHtml(state.error) + renderComparisonNotice() + renderCacheNotice() + markets;
     },
     installPanelDelegates,
   );
@@ -3649,6 +3695,9 @@ function installPanelDelegates(root: ShadowRoot): void {
               : [],
         );
         render();
+        break;
+      case "agency-policies":
+        void requestAgencyPolicies();
         break;
       case "compare-countries":
         void compareCountries();

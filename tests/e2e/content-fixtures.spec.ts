@@ -71,6 +71,41 @@ test("compares the selected itinerary across country markets and sellers inline"
   await expect(insight.locator(".result").filter({ hasText: "United States" })).toContainText("Example Travel · $950");
 });
 
+test("reads an offline agency policy only for its seller and market", async ({
+  context,
+  extensionServiceWorker,
+  page,
+}) => {
+  await setGoogleFlightsCountries(extensionServiceWorker, ["US", "ZA"]);
+  await extensionServiceWorker.evaluate(async () => {
+    const policy = {
+      seller: "Example Travel",
+      market: "US",
+      currency: "USD",
+      checked: "2026-12-08",
+      sources: ["https://example.org/terms"],
+      rules: [{ action: "change", status: "published", amount: 25, unit: "booking", scope: "Standard service" }],
+    };
+    await chrome.storage.local.set({
+      mooAgencyPolicyCacheV1: {
+        fetchedAt: Date.now(),
+        catalog: { version: 1, policies: [policy, { ...policy, seller: "South Africa Deals" }] },
+      },
+    });
+  });
+  await routeGoogleFlightsBookingFixtures(context);
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  const insight = page.locator("#mooflights-booking-insight");
+  await insight.locator("summary").click();
+  await insight.getByRole("button", { name: "Compare (2)" }).click();
+  await expect(insight.getByText("South Africa Deals · $870")).toBeVisible();
+  await insight.getByRole("button", { name: "Agency fee policies" }).click();
+  await insight.locator("summary").filter({ hasText: "Agency fee policies · US" }).click();
+  await expect(insight.getByText(/USD 25 .*Standard service/)).toBeVisible();
+  await expect(insight.getByRole("link", { name: "example.org" })).toHaveAttribute("href", "https://example.org/terms");
+  await expect(insight.locator("summary").filter({ hasText: "Agency fee policies · ZA" })).toHaveCount(0);
+});
+
 test("opens Google Flights country comparison tabs from a routed US booking page", async ({
   context,
   extensionServiceWorker,
