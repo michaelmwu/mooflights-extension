@@ -199,23 +199,39 @@ function agencyPolicyDetails(seller: string, market: string): string {
   const policy = agencyPolicies?.find(
     (p) => p.market === market && p.seller.toLowerCase() === seller.trim().toLowerCase(),
   );
-  if (!policy) return "";
-  const rules = policy.rules
-    .map((rule) => {
-      const quote =
-        rule.status === "published"
-          ? `${policy.currency} ${rule.amount} / ${rule.unit}${rule.maxPerBooking !== undefined ? ` (max ${policy.currency} ${rule.maxPerBooking} / booking)` : ""}`
-          : rule.status.replaceAll("_", " ");
-      return `<li>${escapeHtml(rule.action)} · ${escapeHtml(quote)} · ${escapeHtml(rule.scope)}</li>`;
-    })
-    .join("");
-  const sources = policy.sources
-    .map(
-      (url) =>
-        `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(new URL(url).hostname)}</a>`,
-    )
-    .join(" · ");
-  return `<details><summary>${escapeHtml(t()("agencyPolicies"))} · ${escapeHtml(market)}</summary><small>${escapeHtml(t()("agencyPolicyScope"))}</small><ul>${rules}</ul><small>${escapeHtml(policy.checked)} · ${sources}</small></details>`;
+  const tr = t();
+  const key = escapeHtml(JSON.stringify([market, seller]));
+  const feeLabel = escapeHtml(tr("feeShort"));
+  let body = escapeHtml(
+    tr(
+      agencyPolicyState === "failed"
+        ? "agencyPoliciesUnavailable"
+        : agencyPolicyState === "ready"
+          ? "agencyPoliciesMissing"
+          : "checking",
+    ),
+  );
+  if (agencyPolicyState === "failed")
+    body += ` <button data-action="agency-policies">${escapeHtml(tr("feeRetry"))}</button>`;
+  if (policy) {
+    const rules = policy.rules
+      .map((rule, index) => {
+        const quote =
+          rule.status === "published"
+            ? `${policy.currency} ${rule.amount} / ${rule.unit}${rule.maxPerBooking !== undefined ? ` (max ${policy.currency} ${rule.maxPerBooking} / booking)` : ""}`
+            : tr(rule.status === "booking_specific" ? "feeVaries" : "feeUnknown");
+        return `<details class="rule" data-key="rule:${key}:${index}"><summary><b>${escapeHtml(tr(rule.action === "change" ? "feeChange" : "feeCancel"))}</b><span>${escapeHtml(quote)}</span></summary><small>${escapeHtml(rule.scope)}</small></details>`;
+      })
+      .join("");
+    const links = policy.sources
+      .map(
+        (url, i) =>
+          `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(new URL(url).hostname)}">${escapeHtml(tr("feeSource"))}${policy.sources.length > 1 ? ` ${i + 1}` : ""}</a>`,
+      )
+      .join(" · ");
+    body = `${rules}<small>${escapeHtml(policy.checked)} · ${links}</small>`;
+  }
+  return `<details class="fee" data-key="fee:${key}"><summary aria-label="${escapeHtml(tr("agencyPolicies"))} · ${escapeHtml(seller)}">${feeLabel}</summary><div class="fee-body">${body}</div></details>`;
 }
 
 const panelUi = loadPanelUiState();
@@ -1538,35 +1554,67 @@ function renderInlineBookingComparison(): void {
     () => {
       const action = renderComparisonAction({
         action: "compare-countries",
-        label: translate("compareCount", { count: countryComparisonDisplayCount(selected) }),
+        label: translate("inlineCompare"),
         disabled: !selected.length,
       });
-      let hasAgencies = false;
-      let hasMatch = false;
-      const markets = [...state.results]
-        .sort(compareCountryResultDisplayOrder)
-        .map((result) => {
-          const offers = result.options
-            .map((option) => {
-              const direct = option.isDirect ? ` · ${escapeHtml(translate("direct"))}` : "";
-              const policy = option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country);
-              hasAgencies ||= !option.isDirect;
-              hasMatch ||= Boolean(policy);
-              return `<li>${escapeHtml(option.provider)} · ${escapeHtml(option.priceText)}${direct}${policy}</li>`;
-            })
-            .join("");
-          return `<div class="result"><b>${escapeHtml(panelCountryDisplayName(result.country))}</b>
-        ${offers ? `<ul>${offers}</ul>` : escapeHtml(translate("noOptions"))}
-        ${renderResultActions(result)}</div>`;
-        })
-        .join("");
-      const fees = hasAgencies
-        ? `<button type="button" data-action="agency-policies" ${agencyPolicyState === "loading" ? "disabled" : ""}>${escapeHtml(translate("agencyPolicies"))}</button>
-        ${agencyPolicyState === "failed" ? escapeHtml(translate("agencyPoliciesUnavailable")) : agencyPolicyState === "ready" && !hasMatch ? escapeHtml(translate("agencyPoliciesMissing")) : ""}`
-        : "";
-      return action + fees + escapeHtml(state.error) + renderComparisonNotice() + renderCacheNotice() + markets;
+      const disabled = state.comparing ? "disabled" : "";
+      const editor = `<details class="editor" data-key="countries"><summary>${escapeHtml(translate("editCountries"))} (${selected.length})</summary><div class="picker">
+        <select data-role="inline-country" aria-label="${escapeHtml(translate("addCountry"))}" ${disabled}><option value="">${escapeHtml(translate("addCountryPlaceholder"))}</option>
+        ${countryOptions()
+          .filter((c) => !selected.includes(c.code))
+          .map((c) => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.label)} (${escapeHtml(c.code)})</option>`)
+          .join("")}</select>
+        <div class="chips">${selected.map((code) => `<button data-action="remove-country" data-code="${code}" aria-label="${escapeHtml(translate("removeAirportCode", { code: panelCountryDisplayName(code) }))}" ${disabled}>${code} ×</button>`).join("")}</div>
+        <div class="presets">${(["country-recommended", "country-all", "country-clear"] as const).map((val, i) => `<button data-action="${val}" ${disabled}>${escapeHtml(translate((["recommended", "allUseful", "clear"] as const)[i]))}</button>`).join("")}</div></div></details>`;
+      const markets = [...state.results].sort(compareCountryResultDisplayOrder).map((result) => {
+        const best = result.cheapest;
+        const offers = result.options
+          .map(
+            (option) =>
+              `<div class="offer"><span>${escapeHtml(option.provider)}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}</div>`,
+          )
+          .join("");
+        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span>${escapeHtml(panelCountryDisplayName(result.country))}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b>${escapeHtml(best?.priceText || "—")}</b></summary>
+          <div class="offer-list">${offers}${renderResultActions(result)}</div></details>`;
+      });
+      const firstPrice = state.results[0]?.cheapest;
+      const samePrice =
+        !state.comparing &&
+        markets.length > 1 &&
+        firstPrice &&
+        normalizeGoogleFlightsCurrency(firstPrice.currency) &&
+        state.results.every(
+          (r) => r.cheapest?.price === firstPrice.price && r.cheapest.currency === firstPrice.currency,
+        );
+      const visibleCount = samePrice ? 0 : 3;
+      const more =
+        markets.length > visibleCount
+          ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length - visibleCount }))}</summary>${markets.slice(visibleCount).join("")}</details>`
+          : "";
+      return `<div class="tools">${editor}${action}</div>${escapeHtml(state.error)}${renderComparisonNotice()}${markets.slice(0, visibleCount).join("")}${more}${renderCacheNotice()}`;
     },
-    installPanelDelegates,
+    (root) => {
+      installPanelDelegates(root);
+      root.addEventListener("change", (event) => {
+        const input = event.target;
+        if (input instanceof HTMLSelectElement && input.dataset.role === "inline-country")
+          addGoogleFlightsCountries([input.value], false);
+      });
+      root.addEventListener(
+        "toggle",
+        (event) => {
+          const el = event.target;
+          if (
+            el instanceof HTMLDetailsElement &&
+            el.open &&
+            el.classList.contains("fee") &&
+            agencyPolicyState === "idle"
+          )
+            void requestAgencyPolicies();
+        },
+        true,
+      );
+    },
   );
 }
 

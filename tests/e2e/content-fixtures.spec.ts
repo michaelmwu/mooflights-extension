@@ -61,15 +61,45 @@ test("compares the selected itinerary across country markets and sellers inline"
   await routeGoogleFlightsBookingFixtures(context);
   await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
   const insight = page.locator("main #mooflights-booking-insight");
-  await insight.locator("summary").press("Enter");
+  await insight.locator("summary").first().press("Enter");
+  const editor = insight.locator(".editor");
+  await editor.locator("summary").press("Enter");
+  await editor.getByLabel("Add a country").selectOption("CA");
+  await expect(editor.getByRole("button", { name: /Canada/ })).toBeVisible();
+  await editor.getByRole("button", { name: /Canada/ }).click();
+  await editor.locator("summary").press("Enter");
   const tab = waitForComparisonTab(context, "ZA");
-  await insight.getByRole("button", { name: "Compare (2)" }).click();
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
   expect(new URL((await tab).url()).searchParams.get("tfs")).toBe("e2e-fixture");
-  const za = insight.locator(".result").filter({ hasText: "South Africa Deals" });
-  await expect(za).toContainText("South Africa Deals · $870");
-  await expect(za).toContainText("American · $1,300 · direct");
-  await expect(insight.locator(".result").filter({ hasText: "United States" })).toContainText("Example Travel · $950");
+  const za = insight.locator('[data-key="market:ZA"]');
+  await expect(za.locator("summary").first()).toContainText("South Africa Deals");
+  await expect(za.locator(".offer-list")).toBeHidden();
+  await za.locator("summary").first().press("Enter");
+  await expect(za.locator(".offer-list")).toContainText("$1,300");
 });
+
+for (const tied of [true, false]) {
+  test(`limits the default inline result list (${tied ? "matching" : "different"} prices)`, async ({
+    context,
+    extensionServiceWorker,
+    page,
+  }) => {
+    await setGoogleFlightsCountries(extensionServiceWorker, tied ? ["US", "TW", "GB", "HK"] : ["US", "TW", "CA", "ZA"]);
+    await routeGoogleFlightsBookingFixtures(context);
+    await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+    const insight = page.locator("#mooflights-booking-insight");
+    await insight.locator("summary").first().click();
+    const compare = insight.getByRole("button", { name: "Compare", exact: true });
+    await compare.click();
+    await expect(insight.locator(".result")).toHaveCount(4);
+    await expect(compare).toBeVisible();
+    const extra = insight.locator(".more > summary");
+    await expect(extra).toHaveText(tied ? "Same lowest price · $950 in 4 markets" : "Show 1 more");
+    await expect(insight.locator(".result:visible")).toHaveCount(tied ? 0 : 3);
+    await extra.press("Enter");
+    await expect(insight.locator(".result:visible")).toHaveCount(4);
+  });
+}
 
 test("reads an offline agency policy only for its seller and market", async ({
   context,
@@ -96,14 +126,20 @@ test("reads an offline agency policy only for its seller and market", async ({
   await routeGoogleFlightsBookingFixtures(context);
   await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
   const insight = page.locator("#mooflights-booking-insight");
-  await insight.locator("summary").click();
-  await insight.getByRole("button", { name: "Compare (2)" }).click();
-  await expect(insight.getByText("South Africa Deals · $870")).toBeVisible();
-  await insight.getByRole("button", { name: "Agency fee policies" }).click();
-  await insight.locator("summary").filter({ hasText: "Agency fee policies · US" }).click();
-  await expect(insight.getByText(/USD 25 .*Standard service/)).toBeVisible();
-  await expect(insight.getByRole("link", { name: "example.org" })).toHaveAttribute("href", "https://example.org/terms");
-  await expect(insight.locator("summary").filter({ hasText: "Agency fee policies · ZA" })).toHaveCount(0);
+  await insight.locator("summary").first().click();
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(insight.locator('[data-key="market:ZA"]')).toBeVisible();
+  const market = insight.locator('[data-key="market:US"]');
+  await market.locator("summary").first().click();
+  await market.getByLabel("Agency fee policies · Example Travel").click();
+  await expect(market.locator(".rule summary")).toContainText("USD 25");
+  await market.locator(".rule summary").press("Enter");
+  await expect(market.getByText("Standard service")).toBeVisible();
+  await expect(market.getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://example.org/terms");
+  const other = insight.locator('[data-key="market:ZA"]');
+  await other.locator("summary").first().click();
+  await other.getByLabel("Agency fee policies · South Africa Deals").click();
+  await expect(other.locator(".fee-body")).toContainText("No verified policy");
 });
 
 test("opens Google Flights country comparison tabs from a routed US booking page", async ({
