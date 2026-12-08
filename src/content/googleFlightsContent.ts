@@ -1,3 +1,4 @@
+import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
 import { boundedDebounce } from "../shared/boundedDebounce";
@@ -135,7 +136,7 @@ const SEARCH_BADGE_TARGET_SELECTOR = "[data-moo-flights-search-badge-target]";
 const SEARCH_HIGHLIGHT_SELECTOR = "[data-moo-flights-search-highlight]";
 const SEARCH_BADGE_STYLES_ID = "moo-flights-search-badge-styles";
 const FARE_ESTIMATE_SELECTOR = "[data-moo-flights-fare-estimate]";
-const OWN_SEARCH_ANNOTATION_SELECTOR = `${FARE_PREVIEW_PORTAL_SELECTOR}, ${FARE_ESTIMATE_SELECTOR}, ${SEARCH_BADGE_SELECTOR}, #${PANEL_ID}, #${SEARCH_BADGE_STYLES_ID}`;
+const OWN_SEARCH_ANNOTATION_SELECTOR = `#${BOOKING_INSIGHT_ID}, ${FARE_PREVIEW_PORTAL_SELECTOR}, ${FARE_ESTIMATE_SELECTOR}, ${SEARCH_BADGE_SELECTOR}, #${PANEL_ID}, #${SEARCH_BADGE_STYLES_ID}`;
 const DEFAULT_PANEL_POSITION: PanelPosition = { edge: "right", ratio: 1 };
 const PANEL_EDGE_OFFSET_PX = 16;
 const GOOGLE_FLIGHTS_HEADER_HEIGHT_PX = 64;
@@ -1127,6 +1128,7 @@ function scheduleRenderTick(): void {
   if (mode === "search") currentTickSnapshot = currentSearchSnapshot();
   const pageKey = currentPanelPageKey(mode);
   const cacheKey = currentPanelComparisonCacheKey(mode);
+  if (!pageKey || mode !== "booking") removeBookingInsight();
   const pageKeyChanged = state.pageKey !== pageKey;
   if (pageKey) {
     transientEmptyPageKeyStartedAt = 0;
@@ -1289,6 +1291,7 @@ function scheduleRenderTick(): void {
   }
 
   if (!pageKeyChanged && state.baselineSignature === baselineSignature) {
+    renderInlineBookingComparison();
     applySearchBadges();
     applyHistoricalFareEstimates();
     applyRequestedSearchHighlight(searchBaseline);
@@ -1473,9 +1476,52 @@ function render(snapshot?: SearchPageSnapshot): void {
   else if (!previousSnapshot && currentRenderPanelMode() === "search") currentTickSnapshot = currentSearchSnapshot();
   try {
     renderPanel();
+    renderInlineBookingComparison();
   } finally {
     currentTickSnapshot = previousSnapshot;
   }
+}
+
+function renderInlineBookingComparison(): void {
+  if (
+    isCurrentSkyscannerPage() ||
+    location.pathname !== "/travel/flights/booking" ||
+    shouldHidePanel() ||
+    !state.pageKey ||
+    state.pageKey !== currentBookingPageKey()
+  ) {
+    removeBookingInsight();
+    return;
+  }
+  const translate = t();
+  const selected = selectedGoogleFlightsCountries();
+  updateBookingInsight(
+    state.pageKey,
+    translate("bookingMarkets"),
+    () => {
+      const action = renderComparisonAction({
+        action: "compare-countries",
+        label: translate("compareCount", { count: countryComparisonDisplayCount(selected) }),
+        disabled: !selected.length,
+      });
+      const markets = [...state.results]
+        .sort(compareCountryResultDisplayOrder)
+        .map((result) => {
+          const offers = result.options
+            .map((option) => {
+              const direct = option.isDirect ? ` · ${escapeHtml(translate("direct"))}` : "";
+              return `<li>${escapeHtml(option.provider)} · ${escapeHtml(option.priceText)}${direct}</li>`;
+            })
+            .join("");
+          return `<div class="result"><b>${escapeHtml(panelCountryDisplayName(result.country))}</b>
+        ${offers ? `<ul>${offers}</ul>` : escapeHtml(translate("noOptions"))}
+        ${renderResultActions(result)}</div>`;
+        })
+        .join("");
+      return action + escapeHtml(state.error) + renderComparisonNotice() + renderCacheNotice() + markets;
+    },
+    installPanelDelegates,
+  );
 }
 
 function renderPanel(): void {
@@ -3691,6 +3737,7 @@ function installPanelDelegates(root: ShadowRoot): void {
 }
 
 function removePanel(): void {
+  removeBookingInsight();
   document.getElementById(PANEL_ID)?.remove();
 }
 

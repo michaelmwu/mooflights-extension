@@ -2,6 +2,7 @@ import type { AppLanguage } from "./types";
 
 const CONTENT_TRANSLATIONS = {
   en: {
+    bookingMarkets: "Compare booking sites across countries",
     farePreviewSimilarFlights: "Based on similar flights · per person, per segment",
     estimatedFareClasses: "Estimated class {classes}",
     compareFareClasses: "Compare classes",
@@ -142,6 +143,7 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "Opening first Matrix result...",
   },
   es: {
+    bookingMarkets: "Comparar sitios de reserva por país",
     farePreviewSimilarFlights: "Basado en vuelos similares · por persona y tramo",
     estimatedFareClasses: "Clase estimada {classes}",
     compareFareClasses: "Comparar clases",
@@ -286,6 +288,7 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "Abriendo el primer resultado de Matrix...",
   },
   "zh-Hans": {
+    bookingMarkets: "跨国家或地区比较订票网站",
     farePreviewSimilarFlights: "基于相似航班 · 每人、每航段",
     estimatedFareClasses: "估计舱位 {classes}",
     compareFareClasses: "比较舱位",
@@ -423,6 +426,7 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "正在打开第一个 Matrix 结果...",
   },
   "zh-Hant": {
+    bookingMarkets: "跨國家或地區比較訂票網站",
     farePreviewSimilarFlights: "根據相似航班 · 每人、每航段",
     estimatedFareClasses: "估計艙等 {classes}",
     compareFareClasses: "比較艙等",
@@ -560,6 +564,7 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "正在開啟第一個 Matrix 結果...",
   },
   ja: {
+    bookingMarkets: "国ごとに予約サイトを比較",
     farePreviewSimilarFlights: "類似便に基づく推定 · 1名・1区間あたり",
     estimatedFareClasses: "推定クラス {classes}",
     compareFareClasses: "クラスを比較",
@@ -703,6 +708,7 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "最初の Matrix 結果を開いています...",
   },
   ko: {
+    bookingMarkets: "국가별 예약 사이트 비교",
     farePreviewSimilarFlights: "유사 항공편 기준 · 1인·구간당",
     estimatedFareClasses: "추정 클래스 {classes}",
     compareFareClasses: "클래스 비교",

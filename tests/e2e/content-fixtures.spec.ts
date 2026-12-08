@@ -52,6 +52,25 @@ test("parses pasted ITA itinerary JSON on routed itinerary pages", async ({ page
   await expect(panel.getByRole("link", { name: /Where to Credit/i })).toBeVisible();
 });
 
+test("compares the selected itinerary across country markets and sellers inline", async ({
+  context,
+  extensionServiceWorker,
+  page,
+}) => {
+  await setGoogleFlightsCountries(extensionServiceWorker, ["US", "ZA"]);
+  await routeGoogleFlightsBookingFixtures(context);
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  const insight = page.locator("main #mooflights-booking-insight");
+  await insight.locator("summary").press("Enter");
+  const tab = waitForComparisonTab(context, "ZA");
+  await insight.getByRole("button", { name: "Compare (2)" }).click();
+  expect(new URL((await tab).url()).searchParams.get("tfs")).toBe("e2e-fixture");
+  const za = insight.locator(".result").filter({ hasText: "South Africa Deals" });
+  await expect(za).toContainText("South Africa Deals · $870");
+  await expect(za).toContainText("American · $1,300 · direct");
+  await expect(insight.locator(".result").filter({ hasText: "United States" })).toContainText("Example Travel · $950");
+});
+
 test("opens Google Flights country comparison tabs from a routed US booking page", async ({
   context,
   extensionServiceWorker,
