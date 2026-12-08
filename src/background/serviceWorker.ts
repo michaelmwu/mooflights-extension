@@ -1,3 +1,4 @@
+import { loadAgencyPolicies } from "./otaPolicies";
 import "../shared/firefoxChromeCompat";
 import { validatedUsageSignal } from "../shared/analytics";
 import {
@@ -248,6 +249,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     return false;
   }
 
+  if (payload.command === "loadAgencyPolicies") {
+    void loadAgencyPolicies()
+      .then(sendResponse)
+      .catch(() => sendResponse(null));
+    return true;
+  }
   if (payload.command !== "fetchProviderMetadata") return false;
 
   void fetchProviderMetadata(payload.baseUrl || "")

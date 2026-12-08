@@ -2,6 +2,10 @@ import type { AppLanguage } from "./types";
 
 const CONTENT_TRANSLATIONS = {
   en: {
+    agencyPolicies: "Agency fee policies",
+    agencyPoliciesUnavailable: "Couldn’t load the fee catalog. Try again.",
+    agencyPolicyScope: "Agency terms for this storefront. Confirm the booking site and fare conditions.",
+    agencyPoliciesMissing: "No verified policy available for these sellers and markets.",
     bookingMarkets: "Compare booking sites across countries",
     farePreviewSimilarFlights: "Based on similar flights · per person, per segment",
     estimatedFareClasses: "Estimated class {classes}",
@@ -143,6 +147,10 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "Opening first Matrix result...",
   },
   es: {
+    agencyPolicies: "Políticas de cargos de agencia",
+    agencyPoliciesUnavailable: "No se pudo cargar el catálogo. Inténtalo de nuevo.",
+    agencyPolicyScope: "Condiciones de la agencia para este mercado. Confirma el sitio y la tarifa.",
+    agencyPoliciesMissing: "No hay una política verificada disponible.",
     bookingMarkets: "Comparar sitios de reserva por país",
     farePreviewSimilarFlights: "Basado en vuelos similares · por persona y tramo",
     estimatedFareClasses: "Clase estimada {classes}",
@@ -288,6 +296,10 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "Abriendo el primer resultado de Matrix...",
   },
   "zh-Hans": {
+    agencyPolicies: "代理服务费政策",
+    agencyPoliciesUnavailable: "无法加载服务费目录，请重试。",
+    agencyPolicyScope: "这是该市场的代理条款。请确认订票网站与票价规则。",
+    agencyPoliciesMissing: "暂无可用的已核实政策。",
     bookingMarkets: "跨国家或地区比较订票网站",
     farePreviewSimilarFlights: "基于相似航班 · 每人、每航段",
     estimatedFareClasses: "估计舱位 {classes}",
@@ -426,6 +438,10 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "正在打开第一个 Matrix 结果...",
   },
   "zh-Hant": {
+    agencyPolicies: "代理服務費政策",
+    agencyPoliciesUnavailable: "無法載入服務費目錄，請重試。",
+    agencyPolicyScope: "這是該市場的代理條款。請確認訂票網站與票價規則。",
+    agencyPoliciesMissing: "暫無可用的已核實政策。",
     bookingMarkets: "跨國家或地區比較訂票網站",
     farePreviewSimilarFlights: "根據相似航班 · 每人、每航段",
     estimatedFareClasses: "估計艙等 {classes}",
@@ -564,6 +580,10 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "正在開啟第一個 Matrix 結果...",
   },
   ja: {
+    agencyPolicies: "旅行会社の手数料規定",
+    agencyPoliciesUnavailable: "手数料一覧を読み込めません。もう一度お試しください。",
+    agencyPolicyScope: "この市場向けの旅行会社の規定です。予約サイトと運賃条件をご確認ください。",
+    agencyPoliciesMissing: "確認済みの規定を表示できません。",
     bookingMarkets: "国ごとに予約サイトを比較",
     farePreviewSimilarFlights: "類似便に基づく推定 · 1名・1区間あたり",
     estimatedFareClasses: "推定クラス {classes}",
@@ -708,6 +728,10 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "最初の Matrix 結果を開いています...",
   },
   ko: {
+    agencyPolicies: "여행사 수수료 정책",
+    agencyPoliciesUnavailable: "수수료 목록을 불러올 수 없습니다. 다시 시도하세요.",
+    agencyPolicyScope: "해당 시장의 여행사 약관입니다. 예약 사이트와 운임 조건을 확인하세요.",
+    agencyPoliciesMissing: "확인된 정책을 표시할 수 없습니다.",
     bookingMarkets: "국가별 예약 사이트 비교",
     farePreviewSimilarFlights: "유사 항공편 기준 · 1인·구간당",
     estimatedFareClasses: "추정 클래스 {classes}",
