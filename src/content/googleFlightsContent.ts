@@ -1594,7 +1594,13 @@ function renderInlineBookingComparison(): void {
         : [...live.values()].some((terms) => terms.length)
           ? [parseCurrentBookingPage()]
           : [];
-      const priced = results.flatMap((result) => (result.cheapest ? [result.cheapest] : []));
+      const ranked = [...results].sort(compareCountryResultDisplayOrder);
+      const currentMarket =
+        ranked.length && isRealCountryCode(local)
+          ? (ranked.find((result) => result.country === local) ?? parseCurrentBookingPage())
+          : null;
+      const ordered = currentMarket ? [currentMarket, ...ranked.filter((r) => r.country !== local)] : ranked;
+      const priced = ordered.flatMap((result) => (result.cheapest ? [result.cheapest] : []));
       const currency = normalizeGoogleFlightsCurrency(priced[0]?.currency ?? "");
       const comparable =
         priced.length > 1 &&
@@ -1602,7 +1608,7 @@ function renderInlineBookingComparison(): void {
         priced.every((offer) => normalizeGoogleFlightsCurrency(offer.currency) === currency);
       const minimum = comparable ? Math.min(...priced.map((offer) => offer.price)) : null;
       const highlight = minimum !== null && priced.some((offer) => offer.price > minimum);
-      const markets = [...results].sort(compareCountryResultDisplayOrder).map((result) => {
+      const markets = ordered.map((result) => {
         const best = result.cheapest;
         const offers = result.options
           .map((option) => {
@@ -1634,16 +1640,14 @@ function renderInlineBookingComparison(): void {
         return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary aria-label="${escapeHtml(translate("sellerDetails"))} · ${country}"><span class="market-toggle" aria-hidden="true"></span>${marketRow}</summary>
           <div class="offer-list">${offers}</div></details>`;
       });
-      const firstPrice = state.results[0]?.cheapest;
+      const firstPrice = ordered[0]?.cheapest;
       const samePrice =
         !state.comparing &&
         markets.length > 1 &&
         firstPrice &&
         normalizeGoogleFlightsCurrency(firstPrice.currency) &&
-        state.results.every(
-          (r) => r.cheapest?.price === firstPrice.price && r.cheapest.currency === firstPrice.currency,
-        );
-      const visibleCount = samePrice ? 0 : 3;
+        ordered.every((r) => r.cheapest?.price === firstPrice.price && r.cheapest.currency === firstPrice.currency);
+      const visibleCount = samePrice ? Number(Boolean(currentMarket)) : 3;
       const more =
         markets.length > visibleCount
           ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length }))}</summary>${markets.slice(visibleCount).join("")}</details>`

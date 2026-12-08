@@ -131,7 +131,9 @@ for (const tied of [true, false]) {
     if (!tied) await expect(insight.locator(".market-price.lowest")).toHaveText("$870");
     const extra = insight.locator(".more > summary");
     await expect(extra).toHaveText(tied ? "Same lowest price · $950 in 4 markets" : "Show all 4 countries");
-    await expect(insight.locator(".result:visible")).toHaveCount(tied ? 0 : 3);
+    await expect(insight.locator(".result:visible")).toHaveCount(tied ? 1 : 3);
+    await expect(insight.locator(".result:visible").first()).toHaveAttribute("data-key", "market:US");
+    await expect(insight.locator(".more .current-market")).toHaveCount(0);
     if (!tied) {
       const rows = insight.locator(".result:visible > summary");
       const positions = () => rows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
