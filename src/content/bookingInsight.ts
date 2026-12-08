@@ -11,6 +11,7 @@ const inlineMarkup = new WeakMap<Element, string>();
 export function updateBookingInsight(
   pageKey: string,
   label: string,
+  status: string,
   renderContent: () => string,
   installActions: (root: ShadowRoot) => void,
 ): void {
@@ -28,7 +29,7 @@ export function updateBookingInsight(
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>
       :host {
-        display:block; margin:8px 0; font:inherit; font-size:13px; line-height:1.4; color:inherit;
+        container-type:inline-size;display:block; margin:8px 0; font:inherit; font-size:13px; line-height:1.4; color:inherit;
         --line:color-mix(in srgb,currentColor 22%,transparent);
         --wash:color-mix(in srgb,currentColor 6%,transparent);
         --accent:var(--gm3-sys-color-primary,var(--gm-colortextbutton-ink-color,#1a73e8));
@@ -40,13 +41,22 @@ export function updateBookingInsight(
       summary {list-style:none}
       summary::-webkit-details-marker {display:none}
       :focus-visible {outline:2px solid currentColor;outline-offset:1px}
-      .headline,.editor > summary,button,select {border:1px solid var(--line);border-radius:100px;background:transparent;font:inherit;color:inherit}
-      .headline {display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:6px 12px;color:var(--accent);font-size:14px;font-weight:500}
+      .editor > summary,button,select {border:1px solid var(--line);border-radius:100px;background:transparent;font:inherit;color:inherit}
+      .comparison {border:1px solid var(--line);border-radius:10px}
+      .headline {display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:inherit;font-size:14px;font-weight:500}
+      .headline .status {margin-inline-start:auto;font-weight:400}
       .headline img {border-radius:4px}
       summary:hover,button:hover {background:var(--wash)}
       .headline::after,.result > summary::after,.editor > summary::after,.more > summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);align-self:center;margin:-3px 3px 0}
       details[open] > summary::after {transform:rotate(225deg);margin-top:3px}
-      section {width:min(100%,26rem);padding:6px 2px 2px}
+      section {padding:0 16px 10px}
+      .market-grid {display:grid;gap:0 20px;align-items:start}
+      @container (min-width:42rem) {.market-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+        .market-grid:has(> :nth-child(3)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+        .market-grid > .result > summary {grid-template-columns:minmax(0,1fr) auto 10px;row-gap:0;padding-block:8px}
+        .market-grid .market {grid-area:1/1}.market-grid .result > summary small {grid-area:2/1;padding-inline-start:23px}
+        .market-grid .result > summary b {grid-area:1/2}.market-grid .result > summary::after {grid-area:1/3}
+      }
       a,a:visited,.fee > summary,.more > summary {color:var(--accent);text-underline-offset:3px}
       button,select,.editor > summary {padding:3px 10px}
       option {color:CanvasText;background:Canvas}
@@ -76,7 +86,7 @@ export function updateBookingInsight(
       .rule + .rule {margin-top:4px}.rule small {display:block}
       .result-actions,.more > summary {font-size:12px;padding:3px 0}
       .cache-note {margin:3px 0 0}
-    </style><details><summary class="headline" title="MooFlights"><img src="${mooFlightsPanelIconUrl()}" alt="MooFlights" width="18" height="18"><span class="title"></span></summary><section></section></details>`;
+    </style><details class="comparison"><summary class="headline" title="MooFlights"><img src="${mooFlightsPanelIconUrl()}" alt="MooFlights" width="18" height="18"><span class="title"></span><small class="status"></small></summary><section></section></details>`;
     installActions(root);
   }
   if (host.nextElementSibling !== first) first.before(host);
@@ -84,6 +94,8 @@ export function updateBookingInsight(
   const summary = details?.querySelector(".title");
   const content = details?.querySelector("section");
   if (!details || !summary || !content) return;
+  const statusLabel = details.querySelector(".status");
+  if (statusLabel && statusLabel.textContent !== status) statusLabel.textContent = status;
   const samePage = host.dataset.page === pageKey;
   if (!samePage) details.open = false;
   host.dataset.page = pageKey;

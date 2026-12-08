@@ -96,6 +96,13 @@ for (const tied of [true, false]) {
     const extra = insight.locator(".more > summary");
     await expect(extra).toHaveText(tied ? "Same lowest price · $950 in 4 markets" : "Show 1 more");
     await expect(insight.locator(".result:visible")).toHaveCount(tied ? 0 : 3);
+    if (!tied) {
+      const rows = insight.locator(".result:visible > summary");
+      const positions = () => rows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
+      expect(new Set(await positions()).size).toBe(1);
+      await page.setViewportSize({ width: 390, height: 800 });
+      expect(new Set(await positions()).size).toBe(3);
+    }
     await extra.press("Enter");
     await expect(insight.locator(".result:visible")).toHaveCount(4);
   });

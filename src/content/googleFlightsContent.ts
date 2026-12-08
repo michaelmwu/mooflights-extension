@@ -1536,6 +1536,9 @@ function renderInlineBookingComparison(): void {
   updateBookingInsight(
     state.pageKey,
     translate("bookingMarkets"),
+    state.results.length
+      ? translate("comparedShort", { count: state.results.length })
+      : translate("selectedShort", { count: selected.length }),
     () => {
       const action = renderComparisonAction({
         action: "compare-countries",
@@ -1577,9 +1580,9 @@ function renderInlineBookingComparison(): void {
       const visibleCount = samePrice ? 0 : 3;
       const more =
         markets.length > visibleCount
-          ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length - visibleCount }))}</summary>${markets.slice(visibleCount).join("")}</details>`
+          ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length - visibleCount }))}</summary><div class="market-grid">${markets.slice(visibleCount).join("")}</div></details>`
           : "";
-      return `<div class="tools">${editor}${action}</div>${escapeHtml(state.error)}${renderComparisonNotice()}${markets.slice(0, visibleCount).join("")}${more}${renderCacheNotice()}`;
+      return `<div class="tools">${editor}${action}</div>${escapeHtml(state.error)}${renderComparisonNotice()}<div class="market-grid">${markets.slice(0, visibleCount).join("")}</div>${more}${renderCacheNotice()}`;
     },
     (root) => {
       installPanelDelegates(root);
