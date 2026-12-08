@@ -1,3 +1,4 @@
+import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
 import { boundedDebounce } from "../shared/boundedDebounce";
@@ -135,7 +136,7 @@ const SEARCH_BADGE_TARGET_SELECTOR = "[data-moo-flights-search-badge-target]";
 const SEARCH_HIGHLIGHT_SELECTOR = "[data-moo-flights-search-highlight]";
 const SEARCH_BADGE_STYLES_ID = "moo-flights-search-badge-styles";
 const FARE_ESTIMATE_SELECTOR = "[data-moo-flights-fare-estimate]";
-const OWN_SEARCH_ANNOTATION_SELECTOR = `${FARE_PREVIEW_PORTAL_SELECTOR}, ${FARE_ESTIMATE_SELECTOR}, ${SEARCH_BADGE_SELECTOR}, #${PANEL_ID}, #${SEARCH_BADGE_STYLES_ID}`;
+const OWN_SEARCH_ANNOTATION_SELECTOR = `#${BOOKING_INSIGHT_ID}, ${FARE_PREVIEW_PORTAL_SELECTOR}, ${FARE_ESTIMATE_SELECTOR}, ${SEARCH_BADGE_SELECTOR}, #${PANEL_ID}, #${SEARCH_BADGE_STYLES_ID}`;
 const DEFAULT_PANEL_POSITION: PanelPosition = { edge: "right", ratio: 1 };
 const PANEL_EDGE_OFFSET_PX = 16;
 const GOOGLE_FLIGHTS_HEADER_HEIGHT_PX = 64;
@@ -1127,6 +1128,11 @@ function scheduleRenderTick(): void {
   if (mode === "search") currentTickSnapshot = currentSearchSnapshot();
   const pageKey = currentPanelPageKey(mode);
   const cacheKey = currentPanelComparisonCacheKey(mode);
+  if (mode === "booking" && pageKey && !isCurrentSkyscannerPage() && location.pathname === "/travel/flights/booking") {
+    updateBookingInsight(state.language, t());
+  } else {
+    removeBookingInsight();
+  }
   const pageKeyChanged = state.pageKey !== pageKey;
   if (pageKey) {
     transientEmptyPageKeyStartedAt = 0;
@@ -3691,6 +3697,7 @@ function installPanelDelegates(root: ShadowRoot): void {
 }
 
 function removePanel(): void {
+  removeBookingInsight();
   document.getElementById(PANEL_ID)?.remove();
 }
 

@@ -2,6 +2,11 @@ import type { AppLanguage } from "./types";
 
 const CONTENT_TRANSLATIONS = {
   en: {
+    bookingDirectExtra: "Book direct with {airline} for {amount} more than {seller}",
+    bookingDirectLess: "{airline} is {amount} less than {seller}",
+    bookingEqual: "{airline} and {seller} show the same price",
+    bookingOfferPair: "{airline} direct · {direct}  ·  {seller} · {other}",
+    bookingObserved: "Seen on Google Flights at {time}. Check baggage, change and cancellation terms with the seller.",
     farePreviewSimilarFlights: "Based on similar flights · per person, per segment",
     estimatedFareClasses: "Estimated class {classes}",
     compareFareClasses: "Compare classes",
@@ -142,6 +147,12 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "Opening first Matrix result...",
   },
   es: {
+    bookingDirectExtra: "Comprar directamente con {airline} cuesta {amount} más que con {seller}",
+    bookingDirectLess: "{airline} cuesta {amount} menos que {seller}",
+    bookingEqual: "{airline} y {seller} muestran el mismo precio",
+    bookingOfferPair: "{airline} directo · {direct}  ·  {seller} · {other}",
+    bookingObserved:
+      "Visto en Google Flights a las {time}. Consulta con el vendedor las condiciones de equipaje, cambios y cancelación.",
     farePreviewSimilarFlights: "Basado en vuelos similares · por persona y tramo",
     estimatedFareClasses: "Clase estimada {classes}",
     compareFareClasses: "Comparar clases",
@@ -286,6 +297,11 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "Abriendo el primer resultado de Matrix...",
   },
   "zh-Hans": {
+    bookingDirectExtra: "{airline} 直订比 {seller} 贵 {amount}",
+    bookingDirectLess: "{airline} 比 {seller} 便宜 {amount}",
+    bookingEqual: "{airline} 和 {seller} 报价相同",
+    bookingOfferPair: "{airline} 直订 · {direct}  ·  {seller} · {other}",
+    bookingObserved: "{time} 在 Google 航班查看。请向销售方确认行李、改签及退票条款。",
     farePreviewSimilarFlights: "基于相似航班 · 每人、每航段",
     estimatedFareClasses: "估计舱位 {classes}",
     compareFareClasses: "比较舱位",
@@ -423,6 +439,11 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "正在打开第一个 Matrix 结果...",
   },
   "zh-Hant": {
+    bookingDirectExtra: "{airline} 直訂比 {seller} 貴 {amount}",
+    bookingDirectLess: "{airline} 比 {seller} 便宜 {amount}",
+    bookingEqual: "{airline} 和 {seller} 報價相同",
+    bookingOfferPair: "{airline} 直訂 · {direct}  ·  {seller} · {other}",
+    bookingObserved: "{time} 於 Google 航班查看。請向銷售方確認行李、更改及退票條款。",
     farePreviewSimilarFlights: "根據相似航班 · 每人、每航段",
     estimatedFareClasses: "估計艙等 {classes}",
     compareFareClasses: "比較艙等",
@@ -560,6 +581,11 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "正在開啟第一個 Matrix 結果...",
   },
   ja: {
+    bookingDirectExtra: "{airline} の直販は {seller} より {amount} 高い",
+    bookingDirectLess: "{airline} は {seller} より {amount} 安い",
+    bookingEqual: "{airline} と {seller} は同額",
+    bookingOfferPair: "{airline} 直販 · {direct}  ·  {seller} · {other}",
+    bookingObserved: "{time} に Google フライトで確認。手荷物・変更・キャンセル条件は販売元でご確認ください。",
     farePreviewSimilarFlights: "類似便に基づく推定 · 1名・1区間あたり",
     estimatedFareClasses: "推定クラス {classes}",
     compareFareClasses: "クラスを比較",
@@ -703,6 +729,11 @@ const CONTENT_TRANSLATIONS = {
     openingFirstMatrixResult: "最初の Matrix 結果を開いています...",
   },
   ko: {
+    bookingDirectExtra: "{airline} 직접 예약이 {seller}보다 {amount} 더 비쌉니다",
+    bookingDirectLess: "{airline} 요금이 {seller}보다 {amount} 더 저렴합니다",
+    bookingEqual: "{airline} 및 {seller} 표시 요금이 같습니다",
+    bookingOfferPair: "{airline} 직접 예약 · {direct}  ·  {seller} · {other}",
+    bookingObserved: "{time} Google 항공편에서 확인. 수하물, 변경 및 취소 조건은 판매처에서 확인하세요.",
     farePreviewSimilarFlights: "유사 항공편 기준 · 1인·구간당",
     estimatedFareClasses: "추정 클래스 {classes}",
     compareFareClasses: "클래스 비교",

@@ -52,6 +52,37 @@ test("parses pasted ITA itinerary JSON on routed itinerary pages", async ({ page
   await expect(panel.getByRole("link", { name: /Where to Credit/i })).toBeVisible();
 });
 
+test("compares listed sellers inline and removes the comparison when the offers no longer match", async ({
+  context,
+  page,
+}) => {
+  await routeGoogleFlightsBookingFixtures(context);
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  const insight = page.locator("main #mooflights-booking-insight");
+  const summary = insight.locator("summary");
+  await expect(summary).toContainText("Book direct with American for $100 more than Example Travel");
+  await expect(insight.locator("p")).toBeHidden();
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(insight.locator("p")).toContainText("American");
+  await expect(insight.locator("p")).toContainText("Example Travel");
+  await expect(insight.locator("small")).toContainText("Check baggage, change and cancellation terms");
+  await page
+    .locator("a.gN1nAc")
+    .first()
+    .evaluate((row) => row.replaceWith(row.cloneNode(true)));
+  await expect(insight.locator("p")).toBeVisible();
+  await page
+    .locator("a.gN1nAc")
+    .first()
+    .evaluate((row) => {
+      const price = row.querySelector("span[aria-label]");
+      price?.setAttribute("aria-label", "950 euros");
+      if (price) price.textContent = "€950";
+    });
+  await expect(insight).toHaveCount(0);
+});
+
 test("opens Google Flights country comparison tabs from a routed US booking page", async ({
   context,
   extensionServiceWorker,
