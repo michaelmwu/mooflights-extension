@@ -1622,16 +1622,17 @@ function renderInlineBookingComparison(): void {
         const countryLabel = escapeHtml(translate("openCountryPage"));
         const lowest = highlight && best?.price === minimum;
         const lowestHint = lowest ? escapeHtml(translate("lowestCompared")) : "";
-        const price =
-          best?.priceText && countryLink
-            ? `<a class="market-price${lowest ? " lowest" : ""}" ${lowest ? `title="${lowestHint}" aria-description="${lowestHint}"` : ""} href="${countryLink}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(best.priceText)} · ${countryLabel} · ${escapeHtml(panelCountryDisplayName(result.country))}">${escapeHtml(best.priceText)}</a>`
-            : `<b>${escapeHtml(best?.priceText || "—")}</b>`;
+        const country = escapeHtml(panelCountryDisplayName(result.country));
         const current =
           result.country === local && isRealCountryCode(local)
             ? `<span class="current-market">${escapeHtml(translate("current"))}</span>`
             : "";
-        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span>${escapeHtml(panelCountryDisplayName(result.country))}</span>${current}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small>${price}</summary>
-          <div class="offer-list">${offers}${!best?.priceText && countryLink ? `<a href="${countryLink}" target="_blank" rel="noopener noreferrer">${countryLabel}</a>` : ""}</div></details>`;
+        const cells = `<span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span class="country-name">${country}</span>${current}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b class="market-price${lowest ? " lowest" : ""}">${escapeHtml(best?.priceText || "—")}</b>`;
+        const marketRow = countryLink
+          ? `<a class="market-row" href="${countryLink}" target="_blank" rel="noopener noreferrer" title="${countryLabel} · ${country}" aria-label="${countryLabel} · ${country}${best ? ` · ${escapeHtml(best.provider)} · ${escapeHtml(best.priceText)}` : ""}" ${lowest ? `aria-description="${lowestHint}"` : ""}>${cells}</a>`
+          : `<span class="market-row">${cells}</span>`;
+        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary aria-label="${escapeHtml(translate("sellerDetails"))} · ${country}"><span class="market-toggle" aria-hidden="true"></span>${marketRow}</summary>
+          <div class="offer-list">${offers}</div></details>`;
       });
       const firstPrice = state.results[0]?.cheapest;
       const samePrice =

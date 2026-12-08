@@ -93,14 +93,16 @@ test("compares the selected itinerary across country markets and sellers inline"
   });
   expect(joined).toBe(true);
   await expect(za.locator(".offer-list")).toBeHidden();
-  const priceLink = za.getByRole("link", { name: /\$870.*South Africa/ });
-  const countryTab = context.waitForEvent("page");
-  await priceLink.click();
-  const destination = await countryTab;
-  await destination.waitForLoadState();
-  expect(new URL(destination.url()).searchParams.get("gl")).toBe("ZA");
-  await destination.close();
-  await expect(za.locator(".offer-list")).toBeHidden();
+  const countryLink = za.getByRole("link", { name: /Open country page.*South Africa.*\$870/ });
+  for (const label of ["South Africa", "South Africa Deals", "$870"]) {
+    const countryTab = context.waitForEvent("page");
+    await countryLink.getByText(label, { exact: true }).click();
+    const destination = await countryTab;
+    await destination.waitForLoadState();
+    expect(new URL(destination.url()).searchParams.get("gl")).toBe("ZA");
+    await destination.close();
+    await expect(za.locator(".offer-list")).toBeHidden();
+  }
   await za.locator("summary").first().press("Enter");
   await expect(za.locator(".offer-list")).toContainText("$1,300");
   await expect(za.getByRole("link", { name: "South Africa Deals", exact: true })).toHaveAttribute("href", /cheap/);
@@ -177,12 +179,20 @@ test("reads an offline agency policy only for its seller and market", async ({
   await insight.getByRole("button", { name: "Compare", exact: true }).click();
   await expect(insight.locator('[data-key="market:ZA"]')).toBeVisible();
   const market = insight.locator('[data-key="market:US"]');
-  await market.locator("summary").first().click();
+  await market.locator(".market-toggle").click();
   await market.getByLabel("Agency fee policies · Example Travel").click();
   await expect(market.locator(".fee > summary")).toHaveText("Agency change fee USD 25");
   const priceEdges = await market
     .locator(".offer > b")
     .evaluateAll((prices) => prices.map((price) => price.getBoundingClientRect().right));
+  const widestSellerEdge = await market
+    .locator(".offer > span")
+    .evaluateAll((labels) => Math.max(...labels.map((label) => label.getBoundingClientRect().right)));
+  const priceStart = await market
+    .locator(".offer > b")
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().left);
+  expect(priceStart - widestSellerEdge).toBeCloseTo(12, 0);
   expect(priceEdges).toHaveLength(2);
   expect(Math.abs(priceEdges[0] - priceEdges[1])).toBeLessThan(1);
   await expect(market.locator(".rule")).toContainText("USD 25");
@@ -190,7 +200,7 @@ test("reads an offline agency policy only for its seller and market", async ({
   await expect(market.getByText("Standard service")).toBeVisible();
   await expect(market.getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://example.org/terms");
   const other = insight.locator('[data-key="market:ZA"]');
-  await other.locator("summary").first().click();
+  await other.locator(".market-toggle").click();
   await expect(other.locator(".offer-list")).toBeVisible();
   await expect(other.locator(".fee")).toHaveCount(0);
 });
@@ -1877,7 +1887,7 @@ test("quotes current Google seller terms and drops them when the disclosure chan
   const row = page.locator("main .gN1nAc").first();
   await row.evaluate((el) => el.insertAdjacentHTML("beforeend", "<p>First checked bag included</p>"));
   const market = page.locator('#mooflights-booking-insight [data-key="market:US"]');
-  await market.locator("summary").first().click();
+  await market.locator(".market-toggle").click();
   await expect(market.locator(".ticket-terms")).toHaveText(/First checked bag included/);
   await row.locator("p").evaluate((el) => {
     if (el.firstChild) el.firstChild.textContent = "Checked bag fees may apply";

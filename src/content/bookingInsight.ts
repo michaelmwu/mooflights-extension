@@ -49,8 +49,8 @@ export function updateBookingInsight(
       .headline:disabled {cursor:default;opacity:1}
       .headline img {display:block;object-fit:contain;flex:none}
       summary:hover,button:enabled:hover {background:var(--wash)}
-      .headline:enabled::after,.result > summary::before,.editor > summary::after,.more > summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);align-self:center;margin:-3px 3px 0}
-      .headline[aria-expanded=true]::after,details[open] > summary::after,details[open] > summary::before {transform:rotate(225deg);margin-top:3px}
+      .headline:enabled::after,.market-toggle::before,.editor > summary::after,.more > summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);align-self:center;margin:-3px 3px 0}
+      .headline[aria-expanded=true]::after,details[open] > summary::after,.result[open] > summary .market-toggle::before {transform:rotate(225deg);margin-top:3px}
       section {padding:0 16px 6px}
       section:empty,section[hidden] {display:none}
       header:has(.editor[open]) .tools {width:100%}
@@ -67,7 +67,11 @@ export function updateBookingInsight(
       .tools {margin-inline-start:auto}
       @container(max-width:30rem){.headline {gap:10px}.actions .wide {min-inline-size:88px}header {padding-inline:10px}.tools {margin-inline-start:0}section {padding-inline:10px}}
       .result {border-top:1px solid var(--line)}
-      .result > summary {display:grid;grid-template-columns:10px fit-content(52%) minmax(0,1fr) auto;align-items:center;gap:9px;padding:8px 0}
+      .result > summary {display:grid;grid-template-columns:28px minmax(0,1fr);align-items:stretch}
+      .market-toggle {display:grid;place-items:center}
+      .market-row,.market-row:visited {display:grid;grid-template-columns:fit-content(52%) minmax(0,1fr) auto;align-items:center;gap:9px;min-height:40px;padding:5px 0;color:inherit;text-decoration:none}
+      a.market-row .country-name {color:var(--accent)}
+      a.market-row:hover .country-name,a.market-row:focus-visible .country-name {text-decoration:underline}
       .market {display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:500}
       .market .current-market {font-size:12px;font-weight:400;opacity:.85;flex:none;border:1px solid var(--line);border-radius:4px;padding:0 4px}
       @container(max-width:24rem){
@@ -80,19 +84,17 @@ export function updateBookingInsight(
       .result > summary small {font-size:14px;opacity:.78}
       .market-price,.market-price:visited {color:inherit;text-decoration:none}
       .market-price.lowest,.market-price.lowest:visited {color:var(--lowest)}
-      .market-price:hover,.market-price:focus-visible {text-decoration:underline}
       .result b,.offer b,.market-price {font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-      .offer-list {border-inline-start:2px solid var(--line);margin:0 0 6px 18px;padding-inline-start:10px}
-      .offer {display:grid;grid-template-columns:minmax(0,1fr) auto max-content;gap:0 8px;align-items:baseline;padding:2px 0}
+      .offer-list {display:grid;grid-template-columns:fit-content(18rem) max-content minmax(0,1fr);column-gap:12px;border-inline-start:2px solid var(--line);margin:0 0 6px 18px;padding-inline-start:10px}
+      .offer {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;padding:2px 0}
       .offer > span {grid-area:1/1;overflow-wrap:anywhere}
-      .offer > b {grid-area:1/3;text-align:end}
+      .offer > b {grid-area:1/2;text-align:end}
       .fee,.fee[open]::details-content {display:contents}
       @container(max-width:30rem){
-        .offer {grid-template-columns:minmax(0,1fr) auto}
-        .offer-list .offer > b {grid-area:1/2}
+        .offer-list {grid-template-columns:minmax(0,max-content) max-content}
         .offer .fee > summary {grid-area:2/1/3/-1;justify-self:start}
       }
-      .fee > summary {grid-area:1/2;font-size:14px;text-decoration:underline}
+      .fee > summary {grid-area:1/3;justify-self:start;font-size:14px;text-decoration:underline}
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
       .fee-body {grid-column:1/-1;overflow-wrap:anywhere;padding:4px 0}
       .fee:not([open]) > .fee-body {display:none}
