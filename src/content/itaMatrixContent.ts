@@ -1,3 +1,4 @@
+import type { ItaCaptureEvent } from "../shared/analytics";
 import "../shared/firefoxChromeCompat";
 import { airportDistanceMiles } from "../shared/airportCoordinates";
 import {
@@ -99,6 +100,15 @@ type PanelStatusKey = Extract<
 const PANEL_ID = "mooflights-panel";
 const BRIDGE_ID = "mooflights-page-bridge";
 const MESSAGE_SOURCE = "mooflights";
+const reportedCaptureEvents = new Set<ItaCaptureEvent>();
+let captureWaitTimer: number | undefined;
+
+function reportCaptureEvent(eventName: ItaCaptureEvent): void {
+  if (reportedCaptureEvents.has(eventName) || !isItineraryPage()) return;
+  reportedCaptureEvents.add(eventName);
+  sendRuntimeMessage({ command: "recordUsageEvent", usageSignal: { eventName, surface: "ita-itinerary" } });
+}
+
 const AUTO_CAPTURE_DEBOUNCE_MS = 150;
 const AUTO_SEARCH_DEBOUNCE_MS = 250;
 const AUTO_SEARCH_TIMEOUT_MS = 15_000;
@@ -705,14 +715,16 @@ async function parseAndSetItinerary(text: string, expectedLocationKey = state.lo
 }
 
 async function parseAndSetBookingDetails(value: unknown, expectedLocationKey = state.locationKey): Promise<void> {
+  const signature = bookingDetailsSignature(value);
+  let itinerary: NormalizedItinerary;
   try {
-    const signature = bookingDetailsSignature(value);
     if (signature && signature === state.bookingDetailsSignature) return;
-    const itinerary = parseItaBookingDetails(value);
-    await setCapturedItinerary(itinerary, expectedLocationKey, signature);
+    itinerary = parseItaBookingDetails(value);
   } catch {
-    // Ignore non-itinerary Alkali payloads.
+    reportCaptureEvent("ita-capture.invalid");
+    return;
   }
+  await setCapturedItinerary(itinerary, expectedLocationKey, signature);
 }
 
 async function setCapturedItinerary(
@@ -726,6 +738,8 @@ async function setCapturedItinerary(
   const remoteMetadata = await fetchRemoteProviderMetadata(settings);
   if (expectedLocationKey !== state.locationKey) return;
   state.itinerary = itinerary;
+  window.clearTimeout(captureWaitTimer);
+  reportCaptureEvent("ita-capture.ready");
   void chrome.runtime.sendMessage({ command: "recordConfirmedFare", itinerary }).catch(() => undefined);
   state.links = applyPageLinkOverrides(rankProviderLinks(itinerary, settings, remoteMetadata));
   state.error = "";
@@ -890,6 +904,7 @@ function onBridgeMessage(event: MessageEvent): void {
   }
   if (event.data.type === "alkali-booking-details") {
     if (isItineraryPage()) {
+      resetForLocationChange();
       void parseAndSetBookingDetails(event.data.data);
     }
     annotateBookingDetailsResult(event.data.data);
@@ -1822,11 +1837,19 @@ function maybeAutoCapture(shouldResetLocation = true): void {
   if (!isItineraryPage()) return;
   state.autoCaptureAttempted = true;
   setStatus("waitingForItaData");
+  const key = state.locationKey;
+  captureWaitTimer = window.setTimeout(() => {
+    if (state.itinerary || currentLocationKey() !== key) return;
+    reportCaptureEvent("ita-capture.stalled");
+    if (state.statusKey === "waitingForItaData" && !state.error) setStatus("autoLoadDidNotFindJson");
+  }, 20_000);
 }
 
 function resetForLocationChange(): void {
   const nextLocationKey = currentLocationKey();
   if (nextLocationKey === state.locationKey) return;
+  window.clearTimeout(captureWaitTimer);
+  reportedCaptureEvents.clear();
   state.locationKey = nextLocationKey;
   state.itinerary = null;
   state.links = [];

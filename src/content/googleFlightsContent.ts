@@ -263,6 +263,11 @@ let currentTickSnapshot: SearchPageSnapshot | undefined;
 let comparisonWatchdogMode: "booking" | "search" = "booking";
 const comparisonWatchdog = createProgressWatchdog(120_000, (requestId) => {
   if (!state.comparing || state.comparingRequestId !== requestId) return;
+  const site = isCurrentSkyscannerPage() ? "skyscanner" : "google-flights";
+  sendRuntimeMessage({
+    command: "recordUsageEvent",
+    usageSignal: { eventName: "comparison.stalled", surface: `${site}-${comparisonWatchdogMode}` },
+  });
   sendRuntimeMessage({ command: "cancelGoogleFlightsComparison", requestId });
   const payload = { requestId, ok: false, error: t()("countryComparisonFailed") };
   if (comparisonWatchdogMode === "search") applyGoogleFlightsSearchComplete(payload);

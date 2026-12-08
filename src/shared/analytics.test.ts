@@ -46,3 +46,14 @@ it("accepts only anonymous bounded fee counts with equal offer denominators", ()
   ])
     expect(validatedUsageSignal({ ...signal, coverage: invalid })).toBeNull();
 });
+
+it("limits integration health signals to a known surface and no page data", () => {
+  for (const signal of [
+    { eventName: "ita-capture.invalid", surface: "ita-itinerary" },
+    { eventName: "comparison.stalled", surface: "skyscanner-booking" },
+  ]) {
+    expect(validatedUsageSignal(signal)).toEqual(signal);
+    expect(validatedUsageSignal({ ...signal, url: "private" })).toBeNull();
+  }
+  expect(validatedUsageSignal({ eventName: "ita-capture.ready", surface: "google-flights-booking" })).toBeNull();
+});

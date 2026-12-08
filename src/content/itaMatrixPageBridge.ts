@@ -39,11 +39,11 @@ function interceptFetch(): void {
   window.fetch = async (...args) => {
     const response = await originalFetch(...args);
     const url = fetchUrl(args[0]);
-    if (isAlkaliBatchUrl(url)) {
+    if (isBookingResponseUrl(url)) {
       void response
         .clone()
         .text()
-        .then((text) => postBookingDetailsFromBatch(text))
+        .then((text) => postBookingDetailsFromText(text))
         .catch(() => undefined);
     }
     return response;
@@ -74,9 +74,9 @@ function interceptXhr(): void {
 
   XMLHttpRequest.prototype.send = function send(body?: Document | XMLHttpRequestBodyInit | null): void {
     this.addEventListener("loadend", () => {
-      if (!isAlkaliBatchUrl(XHR_REQUEST_URLS.get(this) || "")) return;
-      if (typeof this.responseText !== "string") return;
-      postBookingDetailsFromBatch(this.responseText);
+      if (!isBookingResponseUrl(XHR_REQUEST_URLS.get(this) || "")) return;
+      if (this.responseType === "json") postBookingDetails(this.response);
+      else if (!this.responseType || this.responseType === "text") postBookingDetailsFromText(this.responseText);
     });
     originalSend.call(this, body);
   };
@@ -88,29 +88,28 @@ function fetchUrl(input: RequestInfo | URL): string {
   return input.url;
 }
 
-function isAlkaliBatchUrl(value: string): boolean {
+function isBookingResponseUrl(value: string): boolean {
   if (!value) return false;
   try {
     const url = new URL(value, window.location.href);
-    return url.hostname === "content-alkalimatrix-pa.googleapis.com" && url.pathname === "/batch";
+    return (
+      url.hostname === "content-alkalimatrix-pa.googleapis.com" &&
+      (url.pathname === "/batch" || url.pathname === "/v1/summarize")
+    );
   } catch {
     return false;
   }
 }
 
-function postBookingDetailsFromBatch(text: string): void {
-  for (const json of extractJsonObjects(text)) {
-    const bookingDetails = json.bookingDetails;
-    if (!bookingDetails || typeof bookingDetails !== "object") continue;
-    window.postMessage(
-      {
-        source: SOURCE,
-        type: "alkali-booking-details",
-        data: bookingDetails,
-      },
-      window.location.origin,
-    );
-  }
+function postBookingDetailsFromText(text: string): void {
+  for (const json of extractJsonObjects(text)) postBookingDetails(json);
+}
+
+function postBookingDetails(value: unknown): void {
+  if (!value || typeof value !== "object" || !("bookingDetails" in value)) return;
+  const data = value.bookingDetails;
+  if (!data || typeof data !== "object") return;
+  window.postMessage({ source: SOURCE, type: "alkali-booking-details", data }, window.location.origin);
 }
 
 function extractJsonObjects(text: string): Array<Record<string, unknown>> {

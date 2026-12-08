@@ -10,7 +10,10 @@ export type PreviewEvent =
   | "fare-preview.class-changed"
   | "fare-preview.program-changed"
   | "fare-preview.verify-clicked";
+export type ItaCaptureEvent = "ita-capture.ready" | "ita-capture.stalled" | "ita-capture.invalid";
 export type UsageSignal =
+  | { eventName: ItaCaptureEvent; surface: "ita-itinerary" }
+  | { eventName: "comparison.stalled"; surface: ComparisonSurface }
   | { eventName: "fee-coverage.observed"; surface: "google-flights-booking"; coverage: FeeCoverage }
   | { eventName: PreviewEvent; surface: "google-flights-search" }
   | { eventName: "comparison.started"; surface: ComparisonSurface; runId: string; requestedCountryCount: number }
@@ -49,15 +52,17 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function validatedUsageSignal(value: unknown): UsageSignal | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const signal = value as Record<string, unknown>;
-  if (typeof signal.eventName !== "string" || typeof signal.surface !== "string" || !SURFACES.has(signal.surface))
-    return null;
+  if (typeof signal.eventName !== "string" || typeof signal.surface !== "string") return null;
   const keys = ["eventName", "surface"];
-  if (signal.eventName === "fee-coverage.observed") {
+  if (signal.surface === "ita-itinerary") {
+    if (!["ita-capture.ready", "ita-capture.invalid", "ita-capture.stalled"].includes(signal.eventName)) return null;
+  } else if (!SURFACES.has(signal.surface)) return null;
+  else if (signal.eventName === "fee-coverage.observed") {
     if (signal.surface !== "google-flights-booking" || !validFeeCoverage(signal.coverage)) return null;
     keys.push("coverage");
   } else if (PREVIEW_EVENTS.has(signal.eventName)) {
     if (signal.surface !== "google-flights-search") return null;
-  } else {
+  } else if (signal.eventName !== "comparison.stalled") {
     if (signal.eventName !== "comparison.started" && signal.eventName !== "comparison.completed") return null;
     keys.push("runId", "requestedCountryCount");
     if (typeof signal.runId !== "string" || !UUID.test(signal.runId) || !count(signal.requestedCountryCount, 250))

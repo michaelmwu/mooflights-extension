@@ -53,6 +53,17 @@ test("parses pasted ITA itinerary JSON on routed itinerary pages", async ({ page
   await expect(panel.getByRole("link", { name: /Where to Credit/i })).toBeVisible();
 });
 
+test("automatically captures the direct ITA summarize response on an itinerary deep link", async ({ page }) => {
+  const endpoint = "https://content-alkalimatrix-pa.googleapis.com/v1/summarize";
+  await routeItaFixture(page, matrixItineraryFixture());
+  await page.route(endpoint, (route) => route.fulfill({ json: { bookingDetails: JSON.parse(itaFixtureJson) } }));
+  await page.goto("https://matrix.itasoftware.com/itinerary?search=fixture");
+  const panel = page.locator("#mooflights-panel");
+  await expect(panel.getByText("Waiting for ITA itinerary data...")).toBeVisible();
+  await page.evaluate((url) => fetch(url).then((response) => response.json()), endpoint);
+  await expect(panel.getByText("JFK-LHR AA100 I // LHR-JFK BA117 R")).toBeVisible();
+});
+
 test("compares the selected itinerary across country markets and sellers inline", async ({
   context,
   extensionServiceWorker,
