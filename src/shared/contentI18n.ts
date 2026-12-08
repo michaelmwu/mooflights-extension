@@ -4,6 +4,7 @@ const CONTENT_TRANSLATIONS = {
   en: {
     editCountries: "Edit countries",
     inlineCompare: "Compare",
+    compareInBookingOptions: "Compare country prices in the booking options",
     feeShort: "Fees",
     feeRetry: "Retry",
     feeVaries: "Check fare",
@@ -165,6 +166,7 @@ const CONTENT_TRANSLATIONS = {
   es: {
     editCountries: "Editar países",
     inlineCompare: "Comparar",
+    compareInBookingOptions: "Compara precios por país en las opciones de reserva",
     feeShort: "Cargos",
     feeRetry: "Reintentar",
     feeVaries: "Ver tarifa",
@@ -330,6 +332,7 @@ const CONTENT_TRANSLATIONS = {
   "zh-Hans": {
     editCountries: "编辑国家/地区",
     inlineCompare: "比较",
+    compareInBookingOptions: "在预订选项中比较各国价格",
     feeShort: "费用",
     feeRetry: "重试",
     feeVaries: "查看票价",
@@ -488,6 +491,7 @@ const CONTENT_TRANSLATIONS = {
   "zh-Hant": {
     editCountries: "編輯國家/地區",
     inlineCompare: "比較",
+    compareInBookingOptions: "在預訂選項中比較各國價格",
     feeShort: "費用",
     feeRetry: "重試",
     feeVaries: "查看票價",
@@ -646,6 +650,7 @@ const CONTENT_TRANSLATIONS = {
   ja: {
     editCountries: "国を編集",
     inlineCompare: "比較",
+    compareInBookingOptions: "予約オプションで国別の料金を比較",
     feeShort: "手数料",
     feeRetry: "再試行",
     feeVaries: "運賃を確認",
@@ -810,6 +815,7 @@ const CONTENT_TRANSLATIONS = {
   ko: {
     editCountries: "국가 편집",
     inlineCompare: "비교",
+    compareInBookingOptions: "예약 옵션에서 국가별 가격 비교",
     feeShort: "수수료",
     feeRetry: "다시 시도",
     feeVaries: "운임 확인",

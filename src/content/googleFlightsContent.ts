@@ -158,6 +158,7 @@ const VIEW_MORE_FLIGHTS_LABEL_PATTERNS = [
   /^顯示更多航班$/,
   /^显示更多航班$/,
 ];
+let panelUsesInlineBooking = false;
 const panelMarkup = new WeakMap<HTMLElement, string>();
 const COUNTRY_OPTIONS_BY_LANGUAGE = new Map<AppLanguage, ReturnType<typeof googleFlightsAvailableCountryOptions>>();
 let comparisonWorker = new URLSearchParams(window.location.hash.slice(1)).has("mooFlightsComparisonWorker");
@@ -1249,6 +1250,8 @@ function scheduleRenderTick(): void {
       applySearchBadges();
       applyHistoricalFareEstimates();
       applyRequestedSearchHighlight(state.searchBaseline);
+    } else {
+      refreshBookingPlacement();
     }
     return;
   }
@@ -1356,7 +1359,7 @@ function scheduleRenderTick(): void {
   }
 
   if (!pageKeyChanged && state.baselineSignature === baselineSignature) {
-    renderInlineBookingComparison();
+    refreshBookingPlacement();
     applySearchBadges();
     applyHistoricalFareEstimates();
     applyRequestedSearchHighlight(searchBaseline);
@@ -1540,11 +1543,16 @@ function render(snapshot?: SearchPageSnapshot): void {
   if (snapshot) currentTickSnapshot = snapshot;
   else if (!previousSnapshot && currentRenderPanelMode() === "search") currentTickSnapshot = currentSearchSnapshot();
   try {
-    renderPanel();
     renderInlineBookingComparison();
+    renderPanel();
   } finally {
     currentTickSnapshot = previousSnapshot;
   }
+}
+
+function refreshBookingPlacement(): void {
+  renderInlineBookingComparison();
+  if (panelUsesInlineBooking !== Boolean(document.getElementById(BOOKING_INSIGHT_ID))) renderPanel();
 }
 
 function renderInlineBookingComparison(): void {
@@ -1702,6 +1710,7 @@ function renderPanel(): void {
   const selectedCodes = selectedGoogleFlightsCountries();
   const translate = t();
   const mode = currentRenderPanelMode();
+  panelUsesInlineBooking = Boolean(document.getElementById(BOOKING_INSIGHT_ID));
   const panelScrollTop = shadow.querySelector<HTMLElement>(".panel")?.scrollTop ?? 0;
 
   const html = `
@@ -1716,17 +1725,14 @@ function renderPanel(): void {
                   ${renderSearchComparisonPanel(selectedCodes)}`
                 : `${renderCrossProviderSearchAction()}
                   ${renderMilesEstimatePrompt(matrixSearch)}
-                  <div class="section-heading">${escapeHtml(translate("compareCountryPricing"))}</div>
-                  ${renderCountrySelect(selectedCodes, countryComparisonDisplayCount(selectedCodes))}
-                  ${renderComparisonAction({
-                    action: "compare-countries",
-                    label: translate("compareCount", { count: countryComparisonDisplayCount(selectedCodes) }),
-                    disabled: selectedCodes.length === 0,
-                  })}
-                  ${state.error ? `<p class="error">${escapeHtml(state.error)}</p>` : ""}
-                  ${renderComparisonNotice()}
-                  ${renderCacheNotice()}
-                  ${renderResults(state.results)}`
+                  ${
+                    panelUsesInlineBooking
+                      ? `<a class="booking-hint" href="#${BOOKING_INSIGHT_ID}" data-action="show-booking-options">
+                          <span>${escapeHtml(translate("compareInBookingOptions"))}</span>
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                        </a>`
+                      : renderBookingComparisonPanel(selectedCodes)
+                  }`
             }`
       }
     </section>
@@ -1843,21 +1849,37 @@ function renderCrossProviderSearchAction(): string {
   const url = routeSpecificCrossProviderSearchUrl(window.location.href, currentComparableCurrencyCode());
   const isSkyscanner = isCurrentSkyscannerPage();
   const label = isSkyscanner ? translate("searchGoogleFlights") : translate("searchSkyscanner");
+  const searchIcon =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>';
   if (!url) {
     const unavailableMessage = isSkyscanner
       ? translate("searchGoogleFlightsUnavailable")
       : translate("searchSkyscannerUnavailable");
     return `
       <div class="cross-search unavailable" aria-label="${escapeHtml(label)}">
-        <button type="button" disabled>${escapeHtml(label)}</button>
+        <button type="button" disabled>${searchIcon}${escapeHtml(label)}</button>
         <small>${escapeHtml(unavailableMessage)}</small>
       </div>
     `;
   }
   return `
     <div class="cross-search">
-      <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>
+      <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${searchIcon}${escapeHtml(label)}</a>
     </div>
+  `;
+}
+
+function renderBookingComparisonPanel(selectedCodes: string[]): string {
+  const translate = t();
+  const count = countryComparisonDisplayCount(selectedCodes);
+  return `
+    <div class="section-heading">${escapeHtml(translate("compareCountryPricing"))}</div>
+    ${renderCountrySelect(selectedCodes, count)}
+    ${renderComparisonAction({ action: "compare-countries", label: translate("compareCount", { count }), disabled: selectedCodes.length === 0 })}
+    ${state.error ? `<p class="error">${escapeHtml(state.error)}</p>` : ""}
+    ${renderComparisonNotice()}
+    ${renderCacheNotice()}
+    ${renderResults(state.results)}
   `;
 }
 
@@ -3849,6 +3871,22 @@ function installPanelDelegates(root: ShadowRoot): void {
       case "open-options":
         sendRuntimeMessage({ command: "openOptionsPage" });
         break;
+      case "show-booking-options": {
+        event.preventDefault();
+        const insight = document.getElementById(BOOKING_INSIGHT_ID);
+        if (!insight) {
+          render();
+          break;
+        }
+        insight.scrollIntoView({ block: "center" });
+        const controls = insight.shadowRoot;
+        const control =
+          controls?.querySelector<HTMLElement>(
+            '[data-action="compare-countries"]:enabled, [data-action="stop-comparison"]:enabled',
+          ) ?? controls?.querySelector<HTMLElement>(".editor > summary");
+        control?.focus({ preventScroll: true });
+        break;
+      }
       case "open-matrix": {
         if (!(target instanceof HTMLAnchorElement)) return;
         event.preventDefault();
@@ -4020,7 +4058,8 @@ function styles(): string {
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 32px;
+      gap: 7px;
+      min-height: 36px;
       width: 100%;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
@@ -4053,6 +4092,28 @@ function styles(): string {
       color: #64748b;
       font: inherit;
       padding: 0 2px;
+    }
+    .booking-hint {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 10px 12px 12px;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      background: #edf6f5;
+      color: #115e59;
+      font-size: 14px;
+      font-weight: 650;
+      line-height: 1.4;
+      text-decoration: none;
+    }
+    .booking-hint svg { flex: none; }
+    .booking-hint:hover { background: #dcefeb; }
+    .booking-hint:focus-visible, .cross-search a:focus-visible {
+      outline: 2px solid #0f766e;
+      outline-offset: 2px;
     }
     .mileage-prompt {
       display: grid;
