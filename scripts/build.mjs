@@ -16,6 +16,8 @@ const dist = await distPath();
 const devBuild = watch || process.argv.includes("--dev") || process.env.MOOFLIGHTS_DEV_BUILD === "1";
 const accountAuth = resolveAuthBuildConfig(process.env, { devBuild });
 
+const socialBeta = process.env.MOOFLIGHTS_SOCIAL_BETA === "1";
+if (socialBeta && !accountAuth.enabled) throw new Error("Social beta requires Moo Account configuration");
 const entries = [
   {
     entryPoints: ["src/content/itaMatrixContent.ts"],
@@ -59,6 +61,11 @@ const entries = [
   },
 ];
 
+if (socialBeta) {
+  entries.push({ entryPoints: ["src/social/main.tsx"], outfile: "social/main.js", format: "iife" });
+  entries.push({ entryPoints: ["src/social/invite.ts"], outfile: "social/invite.js", format: "iife" });
+}
+
 await rm(dist, { recursive: true, force: true });
 await mkdir(dist, { recursive: true });
 
@@ -76,6 +83,7 @@ async function buildEntry(entry) {
     define: {
       "process.env.NODE_ENV": JSON.stringify(devBuild ? "development" : "production"),
       __MOOFLIGHTS_DEV_BUILD__: JSON.stringify(devBuild),
+      __MOOFLIGHTS_SOCIAL_BETA__: JSON.stringify(socialBeta),
       __MOOFLIGHTS_AUTH_ENABLED__: JSON.stringify(accountAuth.enabled),
       __MOOFLIGHTS_AUTH_ISSUER__: JSON.stringify(accountAuth.issuer),
       __MOOFLIGHTS_AUTH_CLIENT_ID__: JSON.stringify(accountAuth.clientId),
@@ -88,6 +96,8 @@ const staticFiles = [
   ["src/popup/index.html", "popup/index.html"],
   ["src/options/index.html", "options/index.html"],
 ];
+
+if (socialBeta) staticFiles.push(["src/social/index.html", "social/index.html"]);
 
 const mainContentScript = "content/googleFlightsContent.js";
 const skyscannerHookScript = "content/skyscannerSearchPageHook.js";
@@ -131,9 +141,16 @@ function applyBrowserManifest(manifest) {
   const skyscannerWebAccessibleMatches = skyscannerTransportMatches.map(skyscannerWebAccessibleMatch);
   addSkyscannerMatchesToGeneratedManifest(manifest, skyscannerTransportMatches);
 
+  if (socialBeta) {
+    manifest.content_scripts.push({
+      matches: ["https://mooflights.com/social/*", "https://www.mooflights.com/social/*"],
+      js: ["social/invite.js"],
+    });
+  }
   const issuerHostPermission = authIssuerHostPermission(accountAuth);
   const hostPermissions = unique([
     ...(manifest.host_permissions || []),
+    ...(socialBeta ? [`${new URL(accountAuth.audience).origin}/*`] : []),
     ...(issuerHostPermission ? [issuerHostPermission] : []),
     ...(devBuild ? ["http://localhost/*", "http://127.0.0.1/*"] : []),
   ]);
@@ -169,7 +186,11 @@ function applyBrowserManifest(manifest) {
   ];
 
   manifest.host_permissions = hostPermissions;
-  manifest.permissions = unique([...(manifest.permissions || []), ...(accountAuth.enabled ? ["identity"] : [])]);
+  manifest.permissions = unique([
+    ...(manifest.permissions || []),
+    ...(accountAuth.enabled ? ["identity"] : []),
+    ...(socialBeta ? ["alarms"] : []),
+  ]);
 
   manifest.optional_host_permissions = unique([
     ...(manifest.optional_host_permissions || []),

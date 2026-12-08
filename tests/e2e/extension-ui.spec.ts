@@ -6,12 +6,18 @@ test("loads the Manifest V3 service worker", async ({ extensionId, extensionServ
   const manifest = await extensionServiceWorker.evaluate(() => chrome.runtime.getManifest());
   expect(manifest.manifest_version).toBe(3);
   expect(manifest.name).toBe("MooFlights");
+  expect(manifest.permissions).not.toContain("alarms");
+  expect(JSON.stringify(manifest.content_scripts)).not.toContain("/social/");
   expect(manifest.permissions).toContain("identity");
   expect(manifest.host_permissions).toContain("https://id.michaelmwu.com/*");
   expect(manifest.host_permissions).not.toContain("https://api.mootravel.app/*");
 });
 
-test("renders the popup against extension storage defaults", async ({ openExtensionPage }) => {
+test("renders the popup against extension storage defaults", async ({ openExtensionPage, context }) => {
+  const socialRequests: string[] = [];
+  context.on("request", (request) => {
+    if (request.url().includes("/social/")) socialRequests.push(request.url());
+  });
   const page = await openExtensionPage("popup/index.html");
 
   await expect(page.getByRole("heading", { name: "MooFlights", exact: true })).toBeVisible();
@@ -29,6 +35,8 @@ test("renders the popup against extension storage defaults", async ({ openExtens
     "https://matrix.itasoftware.com/",
   );
   await expect(page.getByText("Preferred links", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Try social features")).toHaveCount(0);
+  expect(socialRequests).toEqual([]);
 });
 
 test("reports a supported tab and restores its minimized or hidden panel", async ({

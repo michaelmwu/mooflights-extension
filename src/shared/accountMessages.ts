@@ -89,20 +89,20 @@ export async function sendMooAccountRequest(request: MooAccountRequest): Promise
   };
 }
 
-export async function requestMooAccountDataConsent(): Promise<boolean> {
+export async function requestMooAccountDataConsent(types = FIREFOX_MOO_ACCOUNT_DATA_TYPES): Promise<boolean> {
   if (!isFirefoxExtension()) return true;
   const permissions = chrome.permissions as unknown as {
     request?: (request: { data_collection: string[] }) => Promise<boolean>;
   };
   if (typeof permissions.request !== "function") return false;
   try {
-    return await permissions.request({ data_collection: FIREFOX_MOO_ACCOUNT_DATA_TYPES });
+    return await permissions.request({ data_collection: types });
   } catch {
     return false;
   }
 }
 
-export async function hasMooAccountDataConsent(): Promise<boolean> {
+export async function hasMooAccountDataConsent(types = FIREFOX_MOO_ACCOUNT_DATA_TYPES): Promise<boolean> {
   if (!isFirefoxExtension()) return true;
   const permissions = chrome.permissions as unknown as {
     getAll?: () => Promise<{ data_collection?: string[] }>;
@@ -110,7 +110,7 @@ export async function hasMooAccountDataConsent(): Promise<boolean> {
   if (typeof permissions.getAll !== "function") return false;
   try {
     const granted = await permissions.getAll();
-    return FIREFOX_MOO_ACCOUNT_DATA_TYPES.every((dataType) => granted.data_collection?.includes(dataType));
+    return types.every((dataType) => granted.data_collection?.includes(dataType));
   } catch {
     return false;
   }

@@ -1,3 +1,4 @@
+import { installSocialWorker } from "../social/worker";
 import { loadAgencyPolicies } from "./otaPolicies";
 import "../shared/firefoxChromeCompat";
 import {
@@ -102,6 +103,9 @@ chrome.permissions.onRemoved.addListener((permissions) => {
   }
 });
 
+if (typeof __MOOFLIGHTS_SOCIAL_BETA__ !== "undefined" && __MOOFLIGHTS_SOCIAL_BETA__)
+  installSocialWorker(mooAccountController);
+
 chrome.tabs.onRemoved.addListener((tabId) => {
   for (const run of activeGoogleFlightsComparisonRuns.values()) {
     if (run.sourceTabId === tabId) cancelGoogleFlightsComparison(run);
@@ -111,6 +115,42 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (
+    typeof __MOOFLIGHTS_SOCIAL_BETA__ !== "undefined" &&
+    __MOOFLIGHTS_SOCIAL_BETA__ &&
+    message &&
+    typeof message === "object" &&
+    "command" in message
+  ) {
+    if (
+      message.command === "social:open" &&
+      sender.frameId === 0 &&
+      !sender.tab?.incognito &&
+      sender.url &&
+      /^https:\/\/(?:www\.)?mooflights\.com\/social\//.test(sender.url)
+    ) {
+      const fragment = "fragment" in message && typeof message.fragment === "string" ? message.fragment : "";
+      const safeFragment = /^#(?:invite=[A-Za-z0-9_-]{43}|friend=[a-z][a-z0-9_]{2,23})$/.test(fragment) ? fragment : "";
+      void chrome.tabs.create({ url: chrome.runtime.getURL("social/index.html") + safeFragment });
+      return false;
+    }
+    if (message.command === "social:request") {
+      if (!isTrustedMooAccountSender(sender, chrome.runtime.id, chrome.runtime.getURL("/")) || sender.tab?.incognito)
+        return false;
+      const request = message as { path?: unknown; method?: unknown; body?: unknown };
+      if (
+        typeof request.path !== "string" ||
+        typeof request.method !== "string" ||
+        !["GET", "PUT", "POST", "DELETE"].includes(request.method)
+      )
+        return false;
+      void mooAccountController
+        .requestSocial(request.path, request.method, request.body)
+        .then((value) => sendResponse({ ok: true, value }))
+        .catch((error: Error) => sendResponse({ ok: false, error: error.message }));
+      return true;
+    }
+  }
   if (isMooAccountRequest(message)) {
     if (!isTrustedMooAccountSender(sender, chrome.runtime.id, chrome.runtime.getURL("/"))) {
       const response: MooAccountResponse = {

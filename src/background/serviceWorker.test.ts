@@ -54,6 +54,7 @@ beforeEach(() => {
   hangRenderer = false;
   nextTab = 100;
   api = {
+    permissions: { onRemoved: event() },
     runtime: { onMessage: messages, onInstalled: event(), lastError: undefined },
     storage: { local: storage(local), session: storage(session) },
     tabs: {

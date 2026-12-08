@@ -70,10 +70,13 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install Playwright browsers
-        run: bunx playwright install --with-deps chromium
+        run: bunx playwright install --with-deps chromium firefox
 
       - name: Build extension
         run: bun run build
 
       - name: Extension E2E tests
         run: bun run test:e2e
+
+      - name: Social beta browser fixtures
+        run: bun run test:social

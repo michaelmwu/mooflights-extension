@@ -483,6 +483,12 @@ function parseSkyscannerSearchResult(value: unknown, rowIndex: number, pageCurre
     ...(timeText ? { timeText } : {}),
     ...(durationText ? { durationText } : {}),
     ...(stopsText ? { stopsText } : {}),
+    ...(typeof __MOOFLIGHTS_SOCIAL_BETA__ !== "undefined" &&
+    __MOOFLIGHTS_SOCIAL_BETA__ &&
+    legs.length &&
+    legs.every((leg) => typeof leg.stopCount === "number" && Number.isInteger(leg.stopCount) && leg.stopCount >= 0)
+      ? { legStops: legs.map((leg) => Number(leg.stopCount)) }
+      : {}),
     ...(itineraryKey ? { itineraryKey } : {}),
     matchConfidence: itineraryKey ? "high" : "medium",
   };

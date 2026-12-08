@@ -1,4 +1,5 @@
 import type { AgencyPolicy } from "../shared/otaPolicies";
+import { flightContext } from "../social/flight";
 import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
@@ -158,6 +159,49 @@ const VIEW_MORE_FLIGHTS_LABEL_PATTERNS = [
   /^顯示更多航班$/,
   /^显示更多航班$/,
 ];
+let socialAvailable = false;
+let socialSignature = "";
+let overlapHandle = "";
+let deliberateSearchUntil = 0;
+let lastSocialLocation = "";
+function socialContext() {
+  return flightContext(location.href, currentComparableCountryCode(), state.baseline, state.searchBaseline);
+}
+function reportSocialContext() {
+  if (!socialAvailable || comparisonWorker || document.visibilityState !== "visible") return;
+  const context = socialContext();
+  if (!context) return;
+  const route = [context.base.origin, context.base.destination, context.base.departure, context.base.returning].join(
+    ":",
+  );
+  const signature = JSON.stringify([
+    route,
+    context.fares.map((f) => [f.seller, f.market, f.price, f.currency, f.stops]),
+  ]);
+  if (signature === socialSignature) return;
+  const deliberate = route !== lastSocialLocation && Date.now() < deliberateSearchUntil;
+  socialSignature = signature;
+  lastSocialLocation = route;
+  if (deliberate) deliberateSearchUntil = 0;
+  overlapHandle = "";
+  void safeChromeCall(
+    () =>
+      chrome.runtime.sendMessage({
+        command: "social:observe",
+        destination: context.base.destination,
+        month: context.base.departure.slice(0, 7),
+        signature: route,
+        deliberate,
+        fares: context.fares,
+      }),
+    null,
+  ).then((handle) => {
+    if (socialSignature === signature && typeof handle === "string") {
+      overlapHandle = handle;
+      renderPanel();
+    }
+  });
+}
 let panelUsesInlineBooking = false;
 const panelMarkup = new WeakMap<HTMLElement, string>();
 const COUNTRY_OPTIONS_BY_LANGUAGE = new Map<AppLanguage, ReturnType<typeof googleFlightsAvailableCountryOptions>>();
@@ -791,6 +835,35 @@ async function init(): Promise<void> {
     if (comparisonWorker) return;
   } finally {
     if (contextTimeout !== undefined) window.clearTimeout(contextTimeout);
+  }
+  if (__MOOFLIGHTS_SOCIAL_BETA__ && !chrome.extension.inIncognitoContext) {
+    socialAvailable = !!(await safeChromeCall(
+      () => chrome.runtime.sendMessage({ command: "social:available" }),
+      false,
+    ));
+    // Only native, deliberate same-tab search submissions count toward an interest.
+    document.addEventListener(
+      "submit",
+      (event) => {
+        if (event.isTrusted) deliberateSearchUntil = Date.now() + 20000;
+      },
+      true,
+    );
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (!event.isTrusted || !(event.target instanceof Element)) return;
+        const button = event.target.closest("button,[role=button]");
+        if (
+          button &&
+          /^(search|search flights|show flights)$/i.test(
+            (button.getAttribute("aria-label") || button.textContent || "").trim(),
+          )
+        )
+          deliberateSearchUntil = Date.now() + 20000;
+      },
+      true,
+    );
   }
   installSkyscannerSearchCaptureListener();
   try {
@@ -1704,6 +1777,7 @@ function renderPanel(): void {
 
   const shadow = getShadowRoot();
   if (!shadow) return;
+  if (__MOOFLIGHTS_SOCIAL_BETA__) reportSocialContext();
   const matrixSearch = isCurrentSkyscannerPage()
     ? parseSkyscannerMatrixSearch(window.location.href, currentComparableCurrencyCode())
     : parseGoogleFlightsMatrixSearch(window.location.href, currentComparableCurrencyCode());
@@ -1719,6 +1793,7 @@ function renderPanel(): void {
         state.panelMinimized
           ? renderMooFlightsMinimizedButton(panelChromeLabels())
           : `${renderMooFlightsPanelHeader({ optionsAction: "open-options", labels: panelChromeLabels() })}
+            ${__MOOFLIGHTS_SOCIAL_BETA__ && socialAvailable ? `<div class="cross-search"><button data-action="social-trip">Watch or share this trip</button>${overlapHandle ? `<small>@${escapeHtml(overlapHandle)} is also interested in this destination and month.</small>` : ""}</div>` : ""}
             ${
               mode === "search"
                 ? `${renderCrossProviderSearchAction()}
@@ -3822,6 +3897,19 @@ function installPanelDelegates(root: ShadowRoot): void {
     const menu = target.closest<HTMLDetailsElement>(".panel-menu");
     if (menu && target.matches(".menu-item")) menu.open = false;
     switch (action) {
+      case "social-trip":
+        if (
+          __MOOFLIGHTS_SOCIAL_BETA__ &&
+          event.isTrusted &&
+          !comparisonWorker &&
+          !chrome.extension.inIncognitoContext
+        ) {
+          void safeChromeCall(
+            () => chrome.runtime.sendMessage({ command: "social:editor", seed: socialContext()?.seed }),
+            null,
+          );
+        }
+        break;
       case "minimize-panel":
         minimizePanel(root);
         break;

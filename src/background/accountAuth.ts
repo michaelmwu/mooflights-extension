@@ -1,11 +1,13 @@
 import * as oauth from "oauth4webapi";
 import {
+  hasMooAccountDataConsent,
   type MooAccountError,
   type MooAccountErrorCode,
   type MooAccountProfile,
   type MooAccountState,
   unavailableMooAccountState,
 } from "../shared/accountMessages";
+import { privateState } from "../social/privateState";
 import type { MooAccountSessionStore, PersistedMooAccountSession } from "./accountSessionStore";
 
 export type MooAccountAuthConfig = {
@@ -69,6 +71,42 @@ export class MooAccountAuthController {
     return session ? publicSignedInState(session) : publicSignedOutState();
   }
 
+  async socialIdentity(): Promise<string | null> {
+    if (!this.config || this.signOutPromise || !(await this.hasDataConsent())) return null;
+    const session = await this.activeSession();
+    return session ? JSON.stringify([session.issuer, session.subject]) : null;
+  }
+
+  async requestSocial(path: string, method: string, body?: unknown, expectedIdentity?: string): Promise<unknown> {
+    if (!__MOOFLIGHTS_SOCIAL_BETA__ || !this.config || !/^[a-z]+(?:\/[A-Za-z0-9_-]+)*$/.test(path))
+      throw new Error("Feature unavailable");
+    const generation = this.sessionGeneration;
+    if (this.signOutPromise || !(await this.hasDataConsent())) throw new Error("Sign in to continue");
+    const session = await this.activeSession();
+    if (!session || generation !== this.sessionGeneration) throw new Error("Sign in to continue");
+    if (expectedIdentity && expectedIdentity !== JSON.stringify([session.issuer, session.subject]))
+      throw new Error("Account changed");
+    if (path !== "membership" && !(await hasMooAccountDataConsent(["websiteContent", "searchTerms"])))
+      throw new Error("Flight data permission required");
+    const response = await this.dependencies.fetch(new URL(`/api/extension/v1/social/${path}`, this.config.audience), {
+      method,
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+      headers: { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(
+        typeof error.detail === "string" ? error.detail : `Social features unavailable (${response.status})`,
+      );
+    }
+    if (generation !== this.sessionGeneration) throw new Error("Account changed");
+    return response.json();
+  }
+
   async initialize(): Promise<void> {
     if (!this.config || !(await this.hasDataConsent())) await this.forgetSession();
   }
@@ -130,6 +168,7 @@ export class MooAccountAuthController {
       return current;
     });
 
+    if (typeof __MOOFLIGHTS_SOCIAL_BETA__ !== "undefined" && __MOOFLIGHTS_SOCIAL_BETA__) await privateState.clear();
     if (revoke && this.config && session && sessionMatchesConfig(session, this.config)) {
       await this.revokeSession(session).catch(() => undefined);
     }

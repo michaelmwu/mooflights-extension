@@ -243,3 +243,11 @@ expectation if you add it to Conductor.
 - Popup and options pages are static HTML files plus bundled React entrypoints.
 - Static data that must work offline belongs in `src/shared/data/`.
 - Backend debugging still goes through HTTP API endpoints. Do not put `POSTGRES_URL` or direct database credentials into extension settings.
+
+### Social beta
+
+The popup entry is **Try social features**. An invited tester signs in, confirms their display name, and chooses **Join beta**. On later visits the link reads **Friends**. Joining does not enable automatic sharing.
+
+Both store targets omit social features by default. To test locally, supply the existing Moo Account issuer, client ID, and API audience build settings, then set `MOOFLIGHTS_SOCIAL_BETA=1` for the build. The API must separately enable the beta and allow the tester's OIDC subject. Keep ordinary release builds on the default until the same-listing update is approved for the pilot. Expanding that cohort uses the same installation and account data.
+
+Run `bun run test:social` for Chromium and Firefox activation, delayed interests, and observed-fare fixtures. These fixtures simulate account and extension messages. Validate the real issuer, token refresh, sign-out, and revoked access on installed Chrome and Firefox builds before inviting testers.

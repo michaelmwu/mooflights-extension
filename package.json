@@ -34,7 +34,8 @@
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:real": "node scripts/run-real-e2e.mjs",
     "typecheck": "tsc --noEmit",
-    "webstore:submit": "node scripts/submit-chrome-webstore.mjs"
+    "webstore:submit": "node scripts/submit-chrome-webstore.mjs",
+    "test:social": "playwright test --config=tests/social/playwright.config.ts"
   },
   "dependencies": {
     "oauth4webapi": "^3.8.6",
