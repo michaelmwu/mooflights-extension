@@ -226,7 +226,7 @@ test("opens Google Flights country comparison tabs from a routed US booking page
   page,
 }) => {
   const pageUrl =
-    "https://www.google.com/travel/flights/booking?tfs=CDIQAho_EgoyMDI2LTA4LTI3Ih8KA0hLRxIKMjAyNi0wOC0yNxoDVFBFKgJKWDIDMjM2agcIARIDSEtHcgcIARIDVFBFQAFIAZgBAg&curr=USD&gl=US";
+    "https://www.google.com/travel/flights/booking?tfs=CBwQAhpfEgoyMDI3LTA3LTAxIh8KA01FTBIKMjAyNy0wNy0wMRoDQ05TKgJKUTIDOTQ4Ih4KA0NOUxIKMjAyNy0wNy0wMRoDTlJUKgJKUTICMjVqBwgBEgNNRUxyBwgBEgNOUlRAAUgDmAEC&curr=USD&gl=US";
   await setGoogleFlightsCountries(extensionServiceWorker, ["US", "CA", "ZA"]);
   await routeGoogleFlightsBookingFixtures(context);
 
@@ -234,26 +234,71 @@ test("opens Google Flights country comparison tabs from a routed US booking page
 
   const panel = page.locator("#mooflights-google-flights-panel");
   await expect(panel).toBeAttached();
-  await expect(panel.getByText("Compare country pricing")).toBeVisible();
+  const insight = page.locator("#mooflights-booking-insight");
+  const hint = panel.getByRole("link", { name: "Compare country prices in the booking options" });
+  await expect(hint).toBeVisible();
+  await expect(panel.locator('[data-action="compare-countries"], [data-role="country-search"], .result')).toHaveCount(
+    0,
+  );
+  const ita = panel.getByRole("link", { name: "Search ITA Matrix" });
+  await expect(ita).toHaveAttribute("href", /matrix\.itasoftware\.com\/search\?search=/);
+  const itaUrl = new URL((await ita.getAttribute("href")) || "");
+  const matrixQuery = JSON.parse(atob(itaUrl.searchParams.get("search") || ""));
+  expect(matrixQuery).toMatchObject({
+    type: "one-way",
+    slices: [{ origin: ["MEL"], dest: ["NRT"], routing: "JQ948 JQ25", dates: { departureDate: "2027-07-01" } }],
+    options: { cabin: "BUSINESS", currency: { code: "USD" } },
+  });
+  await expect(panel.getByText("Miles earning")).toBeVisible();
   const skyscannerSearchLink = panel.getByRole("link", { name: "Search Skyscanner" });
   await expect(skyscannerSearchLink).toBeVisible();
   const skyscannerSearchHref = await skyscannerSearchLink.getAttribute("href");
   expect(skyscannerSearchHref).toEqual(expect.any(String));
   const skyscannerSearchUrl = new URL(skyscannerSearchHref as string);
   expect(skyscannerSearchUrl.hostname).toBe("www.skyscanner.com");
+  expect(skyscannerSearchUrl.pathname).toBe("/transport/flights/mel/nrt/270701/");
+  expect(skyscannerSearchUrl.searchParams.get("cabinclass")).toBe("business");
   expect(skyscannerSearchUrl.searchParams.get("currency")).toBe("USD");
   expect(skyscannerSearchUrl.searchParams.get("market")).toBe("US");
-  await expect(panel.getByText("3 compared")).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Compare (3)" })).toBeEnabled();
+  const compare = insight.getByRole("button", { name: "Compare", exact: true });
+  await hint.press("Enter");
+  await expect(compare).toBeFocused();
+  expect(page.url()).toBe(pageUrl);
 
   const comparisonTabsPromise = Promise.all(["CA", "ZA"].map((country) => waitForComparisonTab(context, country)));
-  await panel.getByRole("button", { name: "Compare (3)" }).click();
+  await compare.click();
 
   const comparisonTabs = await comparisonTabsPromise;
   expect(comparisonTabs.map((comparisonPage) => new URL(comparisonPage.url()).searchParams.get("gl")).sort()).toEqual([
     "CA",
     "ZA",
   ]);
+});
+
+test("moves the comparison as booking rows appear and disappear", async ({ context, page }) => {
+  await routeGoogleFlightsBookingFixtures(context, { withoutMainLandmark: true });
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  const panel = page.locator("#mooflights-google-flights-panel");
+  const fallback = panel.locator('[data-action="compare-countries"]');
+  const hint = panel.locator('[data-action="show-booking-options"]');
+  const options = page
+    .locator("section")
+    .filter({ has: page.locator(".gN1nAc") })
+    .first();
+  await expect(fallback).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await options.evaluate((el) => {
+    const main = document.createElement("main");
+    el.before(main);
+    main.append(el);
+  });
+  await expect(hint).toBeVisible();
+  await expect(fallback).toHaveCount(0);
+  await options.evaluate((el) => {
+    el.closest("main")?.replaceWith(el);
+  });
+  await expect(fallback).toBeVisible();
+  await expect(hint).toHaveCount(0);
 });
 
 test("stops an in-progress Google Flights comparison and retains partial results", async ({
@@ -269,14 +314,14 @@ test("stops an in-progress Google Flights comparison and retains partial results
 
   await page.goto(pageUrl);
 
-  const panel = page.locator("#mooflights-google-flights-panel");
-  await panel.getByRole("button", { name: "Compare (3)" }).click();
-  await expect(panel.getByText("Canada", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await panel.getByRole("button", { name: "Stop" }).click();
+  const insight = page.locator("#mooflights-booking-insight");
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(insight.getByText("Canada", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await insight.getByRole("button", { name: "Stop" }).click();
 
-  await expect(panel.getByText("Stopped after 1 of 2 countries. Partial results shown.")).toBeVisible();
-  await expect(panel.getByText("Canada", { exact: true })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Compare (3)" })).toBeEnabled();
+  await expect(insight.getByText("Stopped after 1 of 2 countries. Partial results shown.")).toBeVisible();
+  await expect(insight.getByText("Canada", { exact: true })).toBeVisible();
+  await expect(insight.getByRole("button", { name: "Compare", exact: true })).toBeEnabled();
 });
 
 test("shows the current Google Flights country in the selector comparison count", async ({
@@ -286,7 +331,7 @@ test("shows the current Google Flights country in the selector comparison count"
 }) => {
   const pageUrl = "https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US";
   await setGoogleFlightsCountries(extensionServiceWorker, ["CA", "ZA"]);
-  await routeGoogleFlightsBookingFixtures(context);
+  await routeGoogleFlightsBookingFixtures(context, { withoutMainLandmark: true });
 
   await page.goto(pageUrl);
 
@@ -307,7 +352,7 @@ test("does not count the current country when currency is unavailable", async ({
 }) => {
   const pageUrl = "https://www.google.com/travel/flights/booking?tfs=e2e-fixture&gl=US&barePriceFixture=1";
   await setGoogleFlightsCountries(extensionServiceWorker, ["CA", "ZA"]);
-  await routeGoogleFlightsBookingFixtures(context);
+  await routeGoogleFlightsBookingFixtures(context, { withoutMainLandmark: true });
 
   await page.goto(pageUrl);
 
@@ -325,7 +370,7 @@ test("does not count a non-country baseline when currency is available", async (
 }) => {
   const pageUrl = "https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD";
   await setGoogleFlightsCountries(extensionServiceWorker, ["CA", "ZA"]);
-  await routeGoogleFlightsBookingFixtures(context);
+  await routeGoogleFlightsBookingFixtures(context, { withoutMainLandmark: true });
 
   await page.goto(pageUrl);
 
@@ -347,15 +392,16 @@ test("orders the current Google Flights country before tied comparison countries
 
   await page.goto(pageUrl);
 
-  const panel = page.locator("#mooflights-google-flights-panel");
-  await expect(panel.getByRole("button", { name: "Compare (2)" })).toBeEnabled();
+  const insight = page.locator("#mooflights-booking-insight");
+  await expect(insight.getByRole("button", { name: "Compare", exact: true })).toBeEnabled();
 
   const comparisonTabPromise = waitForComparisonTab(context, "ZA");
-  await panel.getByRole("button", { name: "Compare (2)" }).click();
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
   await comparisonTabPromise;
 
-  await expect(panel.getByText("South Africa", { exact: true })).toBeVisible({ timeout: 20_000 });
-  const resultHeadings = await panel.locator(".result strong").allTextContents();
+  await insight.locator(".more > summary").click();
+  await expect(insight.getByText("South Africa", { exact: true })).toBeVisible({ timeout: 20_000 });
+  const resultHeadings = await insight.locator(".result .market").allTextContents();
   expect(resultHeadings[0]).toContain("United States");
   expect(resultHeadings[0]).toContain("current");
   expect(resultHeadings[1]).toContain("South Africa");
@@ -376,21 +422,23 @@ test("keeps Google Flights comparison state through transient unresolved URLs", 
   await enableGoogleFlightsDebugLog(page);
 
   const panel = page.locator("#mooflights-google-flights-panel");
-  await expect(panel.getByRole("button", { name: "Compare (3)" })).toBeEnabled();
+  const insight = page.locator("#mooflights-booking-insight");
+  const compare = insight.getByRole("button", { name: "Compare", exact: true });
+  await expect(compare).toBeEnabled();
   await page.waitForTimeout(10_100);
 
   const comparisonTabsPromise = Promise.all(["CA", "ZA"].map((country) => waitForComparisonTab(context, country)));
-  await panel.getByRole("button", { name: "Compare (3)" }).click();
+  await compare.click();
   await replaceGoogleFlightsHistory(page, transientUrl);
   await waitForGoogleFlightsDebugEvent(page, "keep-state-during-transient-empty-page-key");
   await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible();
   await replaceGoogleFlightsHistory(page, pageUrl);
 
   await comparisonTabsPromise;
-  await expect(panel.getByText("South Africa", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(panel.getByText("Canada", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/United States/)).toBeVisible();
-  await expect(panel.getByText("Cached country comparison from just now.")).toBeVisible();
+  await expect(insight.getByText("South Africa", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(insight.getByText("Canada", { exact: true })).toBeVisible();
+  await expect(insight.getByText(/United States/)).toBeVisible();
+  await expect(insight.locator(".headline")).toHaveAttribute("title", /Cached country comparison/);
 });
 
 test("keeps Google Flights completed results through transient unresolved URLs", async ({
@@ -401,7 +449,7 @@ test("keeps Google Flights completed results through transient unresolved URLs",
   const pageUrl = "https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US";
   const transientUrl = "https://www.google.com/travel/flights?tfs=e2e-fixture&curr=USD&gl=US";
   await setGoogleFlightsCachedResults(extensionServiceWorker, pageUrl);
-  await routeGoogleFlightsBookingFixtures(context);
+  await routeGoogleFlightsBookingFixtures(context, { withoutMainLandmark: true });
 
   await page.goto(pageUrl);
   await enableGoogleFlightsDebugLog(page);
@@ -430,9 +478,12 @@ test("uses newly rendered Google Flights JPY prices when booking URL omits curre
   await page.goto(pageUrl);
 
   const panel = page.locator("#mooflights-google-flights-panel");
+  const insight = page.locator("#mooflights-booking-insight");
   await expect(panel).toBeAttached();
-  await panel.getByRole("button", { name: /Compare/ }).click();
-  await expect(panel.getByText("Google Flights prices are still loading. Try again when prices appear.")).toBeVisible();
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
+  await expect(
+    insight.getByText("Google Flights prices are still loading. Try again when prices appear."),
+  ).toBeVisible();
   await page.evaluate(() => {
     const prices = [
       { label: "21,000 Japanese yen", text: "¥21,000" },
@@ -451,7 +502,7 @@ test("uses newly rendered Google Flights JPY prices when booking URL omits curre
   const skyscannerSearchLink = panel.getByRole("link", { name: "Search Skyscanner" });
   await expect(skyscannerSearchLink).toHaveAttribute("href", /currency=JPY/);
   const comparisonTabPromise = waitForComparisonTab(context, "CA");
-  await panel.getByRole("button", { name: /Compare/ }).click();
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
 
   const comparisonTab = await comparisonTabPromise;
   expect(new URL(comparisonTab.url()).searchParams.get("curr")).toBe("JPY");
@@ -465,7 +516,7 @@ test("resets Google Flights comparison state for explicit currency changes", asy
   const pageUrl = "https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US";
   const nextCurrencyUrl = "https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=JPY&gl=US";
   await setGoogleFlightsCachedResults(extensionServiceWorker, pageUrl);
-  await routeGoogleFlightsBookingFixtures(context);
+  await routeGoogleFlightsBookingFixtures(context, { withoutMainLandmark: true });
 
   await page.goto(pageUrl);
 
@@ -850,7 +901,7 @@ test("renders Google Flights cached country comparison prices on routed booking 
 }) => {
   const pageUrl = "https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US";
   await setGoogleFlightsCachedResults(extensionServiceWorker, pageUrl);
-  await routeGoogleFlightsBookingFixtures(context, { comparisonDelayMs: 1000 });
+  await routeGoogleFlightsBookingFixtures(context, { withoutMainLandmark: true, comparisonDelayMs: 1000 });
 
   await page.goto(pageUrl);
 
@@ -874,7 +925,7 @@ test("keeps the Google Flights panel scroll position while comparison results ar
 }) => {
   const pageUrl = "https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US";
   await setGoogleFlightsCachedResults(extensionServiceWorker, pageUrl);
-  await routeGoogleFlightsBookingFixtures(context);
+  await routeGoogleFlightsBookingFixtures(context, { withoutMainLandmark: true });
 
   await page.goto(pageUrl);
 
@@ -947,7 +998,11 @@ async function routeItaFixture(page: Page, body: string): Promise<void> {
 
 async function routeGoogleFlightsBookingFixtures(
   context: BrowserContext,
-  options: { comparisonDelayMs?: number; comparisonDelayForCountry?: (country: string) => number } = {},
+  options: {
+    withoutMainLandmark?: boolean;
+    comparisonDelayMs?: number;
+    comparisonDelayForCountry?: (country: string) => number;
+  } = {},
 ): Promise<void> {
   await context.route("https://www.google.com/travel/flights**", async (route) => {
     const url = new URL(route.request().url());
@@ -959,7 +1014,7 @@ async function routeGoogleFlightsBookingFixtures(
     }
     await route.fulfill({
       contentType: "text/html",
-      body: googleFlightsBookingFixture(url.toString()),
+      body: googleFlightsBookingFixture(url.toString(), options.withoutMainLandmark),
     });
   });
 }
@@ -1137,7 +1192,7 @@ function matrixItineraryFixture(): string {
   `);
 }
 
-function googleFlightsBookingFixture(url: string): string {
+function googleFlightsBookingFixture(url: string, withoutMainLandmark = false): string {
   const parsedUrl = new URL(url);
   const country = parsedUrl.searchParams.get("gl") || "US";
   const countryFixture = googleFlightsCountryFixture(country, parsedUrl.searchParams.get("tieFixture") === "1");
@@ -1151,7 +1206,7 @@ function googleFlightsBookingFixture(url: string): string {
         : `<span aria-label="${value} US dollars">$${value.toLocaleString()}</span>`;
 
   return htmlFixture(`
-    <main>
+    <${withoutMainLandmark ? "section" : "main"}>
       <h1>Google Flights booking fixture</h1>
       <a class="gN1nAc" href="https://book.example/${country.toLowerCase()}/cheap">
         <span class="ogfYpf">Book with ${countryFixture.provider}</span>
@@ -1162,7 +1217,7 @@ function googleFlightsBookingFixture(url: string): string {
         <span class="EA71Tc">Direct</span>
         ${priceText(countryFixture.direct)}
       </a>
-    </main>
+    </${withoutMainLandmark ? "section" : "main"}>
   `);
 }
 
@@ -1620,7 +1675,7 @@ test("records fresh country comparisons with OTA names and applies shared countr
       .catch(() => undefined);
   });
   const firstComparison = context.waitForEvent("page");
-  await page.locator("#mooflights-google-flights-panel").getByRole("button", { name: "Compare (3)" }).click();
+  await page.locator("#mooflights-booking-insight").getByRole("button", { name: "Compare", exact: true }).click();
   await (await firstComparison).waitForURL((url) => url.searchParams.get("gl") === "ZA");
   await expect
     .poll(() => extensionServiceWorker.evaluate(() => (globalThis as any).historyRequests.map((r: any) => r.path)), {

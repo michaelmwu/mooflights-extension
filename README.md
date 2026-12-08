@@ -17,6 +17,8 @@ The extension is AGPL-3.0-only open-source software owned by Mu Travel LLC. The 
 
 On Google Flights booking pages, the extension can compare booking offers across your selected country markets while keeping the displayed currency fixed. This helps surface cases where the same itinerary is cheaper from another country page, while still showing the direct airline price for comparison.
 
+On the booking page, select **Compare** above the booking options. The floating panel links to that row, to Skyscanner, and to ITA Matrix for booking classes and mileage details. If the booking rows have not appeared, you can still compare prices in the panel.
+
 Click a market price to open that country’s booking page. Expand the country to see its sellers. MooFlights can quote supported English checked-bag, change, and cancellation statements from a matching offer visible on the current Google Flights page. Agency servicing fees have a separate label.
 
 On a Trip.com flights page, open the MooFlights toolbar popup after choosing a fare. If the site does not identify the selected fare, highlight a complete English rule paragraph or list item and reopen the popup. The pilot reads the displayed quote locally and omits ambiguous terms.
