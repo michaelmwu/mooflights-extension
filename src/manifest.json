@@ -99,7 +99,7 @@
     "https://cdn.jsdelivr.net/*",
     "https://api.fxratesapi.com/*"
   ],
-  "permissions": ["storage", "clipboardWrite"],
+  "permissions": ["storage", "clipboardWrite", "activeTab", "scripting"],
   "options_page": "options/index.html",
   "optional_host_permissions": ["https://app.mooflights.com/*"]
 }

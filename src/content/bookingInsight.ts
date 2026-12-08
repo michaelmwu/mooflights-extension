@@ -1,3 +1,5 @@
+import { mooFlightsMinimizedIconUrl, mooFlightsPanelIconUrl } from "./panelChrome";
+
 export const BOOKING_INSIGHT_ID = "mooflights-booking-insight";
 
 export function removeBookingInsight(): void {
@@ -9,7 +11,8 @@ const inlineMarkup = new WeakMap<Element, string>();
 export function updateBookingInsight(
   pageKey: string,
   label: string,
-  renderContent: () => string,
+  freshness: string,
+  renderContent: () => { controls: string; results: string },
   installActions: (root: ShadowRoot) => void,
 ): void {
   const first = Array.from(document.querySelectorAll<HTMLElement>("main .gN1nAc, [role=main] .gN1nAc")).find(
@@ -20,35 +23,161 @@ export function updateBookingInsight(
     return;
   }
   let host = document.getElementById(BOOKING_INSIGHT_ID);
+  const isNew = !host;
   if (!host) {
     host = document.createElement("div");
     host.id = BOOKING_INSIGHT_ID;
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>
-      :host { display:block; color-scheme:light dark; margin:6px 0 10px; }
-      details { font: 14px/1.5 system-ui,sans-serif; color:CanvasText; background:Canvas;
-        border:1px solid color-mix(in srgb,CanvasText 24%,Canvas); border-radius:10px; }
-      summary { cursor:pointer; padding:9px 12px; }
-      strong { margin-inline-end:8px; color:light-dark(#00695f,#80cbc4); }
-      section { padding:0 12px 12px; }
-      button { cursor:pointer; font:inherit; }
-      .result { border-block-start:1px solid GrayText; padding:8px 0; }
-      .result ul { margin:0; padding-inline-start:20px; }
-      .result-actions, .comparison-progress-content { display:flex; gap:10px; flex-wrap:wrap; }
-    </style><details><summary><strong>MooFlights</strong><span></span></summary><section></section></details>`;
-    installActions(root);
+      :host {
+        container-type:inline-size;display:block; margin:8px 0 0; font:inherit; font-size:14px; line-height:1.4; color:inherit;
+        --lowest:#137333; --line:color-mix(in srgb,currentColor 22%,transparent);
+        --wash:color-mix(in srgb,currentColor 6%,transparent);
+        --accent:var(--gm3-sys-color-primary,var(--gm-colortextbutton-ink-color,#1a73e8));
+      }
+      @media(prefers-color-scheme:dark){:host {--lowest:#81c995;--accent:var(--gm3-sys-color-primary,var(--gm-colortextbutton-ink-color,#8ab4f8))}}
+      * {box-sizing:border-box}
+      details,summary {margin:0}
+      summary,button,select {cursor:pointer}
+      summary {list-style:none}
+      summary::-webkit-details-marker {display:none}
+      :focus-visible {outline:2px solid currentColor;outline-offset:1px}
+      .editor > summary,button,select {border:1px solid var(--line);border-radius:100px;background:transparent;font:inherit;color:inherit}
+      .comparison {border:1px solid var(--booking-outline,var(--line));border-bottom-width:var(--booking-seam,1px);border-radius:12px 12px 0 0}
+      header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:8px 24px}
+      .headline {display:inline-flex;align-items:center;gap:27px;padding:4px 0;border:0;font-size:var(--seller-size,16px);font-weight:var(--seller-weight,400);line-height:var(--seller-leading,normal)}
+      .headline:disabled {cursor:default;opacity:1}
+      .headline img {display:block;object-fit:contain;flex:none}
+      summary:hover,button:enabled:hover {background:var(--wash)}
+      .headline:enabled::after,.market-toggle::before,.editor > summary::after,.more > summary::after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);align-self:center;margin:-3px 3px 0}
+      .headline[aria-expanded=true]::after,details[open] > summary::after,.result[open] > summary .market-toggle::before {transform:rotate(225deg);margin-top:3px}
+      section {padding:0 16px 6px}
+      section:empty,section[hidden] {display:none}
+      header:has(.editor[open]) .tools {width:100%}
+      a,a:visited,.fee > summary,.more > summary {color:var(--accent);text-underline-offset:3px}
+      button,select,.editor > summary {padding:3px 10px}
+      option {color:CanvasText;background:Canvas}
+      button:disabled,select:disabled {opacity:.5}
+      .tools,.chips,.presets,.comparison-progress-content,.result-actions {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+      .actions .wide {min-inline-size:154px;min-block-size:32px;padding:3px 16px;border-color:var(--booking-outline,var(--line));color:var(--accent);font-weight:400;letter-spacing:.02em}
+      .editor > summary,.more > summary {display:inline-flex;align-items:center;gap:6px}
+      .editor[open] {width:100%}
+      .picker {display:grid;gap:6px;padding:7px 0}.picker select {max-width:100%;width:fit-content}
+      .chips button,.presets button,small,.cache-note {font-size:12px}
+      .tools {margin-inline-start:auto}
+      @container(max-width:30rem){.headline {gap:10px}.actions .wide {min-inline-size:88px}header {padding-inline:10px}.tools {margin-inline-start:0}section {padding-inline:10px}}
+      .result {border-top:1px solid var(--line)}
+      .result > summary {display:grid;grid-template-columns:28px minmax(0,1fr);align-items:stretch}
+      .market-toggle {display:grid;place-items:center}
+      .market-row,.market-row:visited {display:grid;grid-template-columns:fit-content(52%) minmax(0,1fr) auto;align-items:center;gap:9px;min-height:40px;padding:5px 0;color:inherit;text-decoration:none}
+      a.market-row .country-name {color:var(--accent)}
+      a.market-row:hover .country-name,a.market-row:focus-visible .country-name {text-decoration:underline}
+      .market {display:flex;align-items:center;gap:6px;min-width:0;font-size:15px;font-weight:500}
+      .market .current-market {font-size:12px;font-weight:400;opacity:.85;flex:none;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+      @container(max-width:24rem){
+        .market:has(.current-market) {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 6px}
+        .current-market {grid-column:2}
+      }
+      .market i {font:normal 14px/1 system-ui}
+      .market span,.result > summary small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      small,.cache-note {opacity:.8}
+      .result > summary small {font-size:14px;opacity:.78}
+      .market-price,.market-price:visited {color:inherit;text-decoration:none}
+      .market-price.lowest,.market-price.lowest:visited {color:var(--lowest)}
+      .result b,.offer b,.market-price {font-size:15px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+      .offer-list {display:grid;grid-template-columns:fit-content(18rem) max-content minmax(0,1fr);column-gap:12px;border-inline-start:2px solid var(--line);margin:0 0 6px 18px;padding-inline-start:10px}
+      .offer {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;padding:2px 0}
+      .offer > span {grid-area:1/1;overflow-wrap:anywhere}
+      .offer > b {grid-area:1/2;text-align:end}
+      .fee,.fee[open]::details-content {display:contents}
+      @container(max-width:30rem){
+        .offer-list {grid-template-columns:minmax(0,max-content) max-content}
+        .offer .fee > summary {grid-area:2/1/3/-1;justify-self:start}
+      }
+      .fee > summary {grid-area:1/3;justify-self:start;font-size:14px;text-decoration:underline}
+      .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
+      .fee-body {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;
+        min-width:0;max-width:70ch;margin:3px 0 6px 12px;padding:4px 10px;border-inline-start:2px solid var(--line);
+        font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+      .fee:not([open]) > .fee-body {display:none}
+      .rule {grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline}
+      .rule-action {opacity:.8}.rule strong {font-weight:500;font-variant-numeric:tabular-nums}
+      .rule small {grid-column:1/-1;font-size:12px}
+      .fee-sources {grid-column:1/-1;font-size:12px}
+      .result-actions {font-size:12px;padding:3px 0}
+      .more > summary {width:100%;min-height:44px;border-top:1px solid var(--line);padding:6px 0;font-size:14px;font-weight:500}
+      .cache-note {margin:3px 0 0}
+    </style><div class="comparison"><header><button type="button" class="headline" aria-controls="market-results" aria-expanded="true"><img src="${mooFlightsPanelIconUrl()}" srcset="${mooFlightsMinimizedIconUrl()} 2x" alt="" width="32" height="32"><span></span></button><div class="tools"></div></header><section id="market-results"></section></div>`;
   }
   if (host.nextElementSibling !== first) first.before(host);
-  const details = host.shadowRoot?.querySelector("details");
-  const summary = details?.querySelector("summary span");
-  const content = details?.querySelector("section");
-  if (!details || !summary || !content) return;
-  if (host.dataset.page !== pageKey) details.open = false;
+  // The seller label can use a different typeface and ink than the list container.
+  const labelStyle = getComputedStyle(first.querySelector(".ogfYpf") ?? first);
+  const rowStyle = getComputedStyle(first);
+  host.style.fontFamily = labelStyle.fontFamily;
+  host.style.setProperty("--seller-size", labelStyle.fontSize);
+  host.style.setProperty("--seller-weight", labelStyle.fontWeight);
+  host.style.setProperty("--seller-leading", labelStyle.lineHeight);
+  host.style.color = labelStyle.color;
+  host.style.letterSpacing = labelStyle.letterSpacing;
+  if (rowStyle.borderInlineStartStyle !== "none") {
+    host.style.setProperty("--booking-outline", rowStyle.borderInlineStartColor);
+  } else {
+    host.style.removeProperty("--booking-outline");
+  }
+  host.style.setProperty("--booking-seam", rowStyle.borderTopWidth === "0px" ? "1px" : "0px");
+  const root = host.shadowRoot;
+  const toggle = root?.querySelector<HTMLButtonElement>(".headline");
+  const results = root?.querySelector("section");
+  const controls = root?.querySelector(".tools");
+  if (!root || !toggle || !results || !controls) return;
+  if (isNew) {
+    toggle.addEventListener("click", () => {
+      results.hidden = !results.hidden;
+      toggle.setAttribute("aria-expanded", String(!results.hidden));
+    });
+    root.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest('[data-action="compare-countries"]')) {
+        results.hidden = false;
+        toggle.setAttribute("aria-expanded", "true");
+      }
+    });
+    installActions(root);
+  }
+  const samePage = host.dataset.page === pageKey;
+  if (!samePage) results.hidden = false;
   host.dataset.page = pageKey;
-  if (summary.textContent !== label) summary.textContent = label;
-  const html = renderContent();
+  const title = toggle.querySelector("span");
+  if (title && title.textContent !== label) title.textContent = label;
+  toggle.title = freshness || label;
+  if (freshness) toggle.setAttribute("aria-description", freshness);
+  else toggle.removeAttribute("aria-description");
+  const markup = renderContent();
+  toggle.disabled = !markup.results;
+  toggle.setAttribute("aria-expanded", String(!results.hidden && !toggle.disabled));
+  updateContents(controls, markup.controls, samePage, root);
+  updateContents(results, markup.results, samePage, root);
+}
+
+function updateContents(content: Element, html: string, samePage: boolean, root: ShadowRoot): void {
   if (inlineMarkup.get(content) !== html) {
+    const open = samePage
+      ? Array.from(content.querySelectorAll<HTMLDetailsElement>("details[open][data-key]"), (el) => el.dataset.key)
+      : [];
+    const active = root.activeElement;
+    const focusKey =
+      active instanceof HTMLElement && content.contains(active)
+        ? active.closest("[data-key]")?.getAttribute("data-key")
+        : null;
+    const focusSelector =
+      active instanceof HTMLElement && (active.tagName === "SUMMARY" || active.tagName === "SELECT")
+        ? active.tagName
+        : null;
     content.innerHTML = html;
+    for (const item of content.querySelectorAll<HTMLDetailsElement>("details[data-key]")) {
+      if (open.includes(item.dataset.key)) item.open = true;
+      if (samePage && focusSelector && focusKey === item.dataset.key)
+        item.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
+    }
     inlineMarkup.set(content, html);
   }
 }

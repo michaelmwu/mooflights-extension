@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last updated: November 13, 2026
+Last updated: December 8, 2026
 
 This policy applies to the current MooFlights browser extension.
 
@@ -44,7 +44,7 @@ extension data by clearing the extension's site/app data in Chrome or uninstalli
 
 ## Network Requests And Sharing
 
-“Help improve MooFlights” is disabled by default. When you enable it and grant access to the MooFlights service, the extension sends completed Google Flights booking comparisons (routes, travel dates, carriers, cabin, country markets, currency, prices and booking-provider names) and confirmed ITA fare examples (including flight number, booking class and optional fare basis). It also sends flight context to request country recommendations and historical booking-class estimates. These payloads exclude Google URLs, booking links, account data and page text. The same consent also covers basic feature-usage events: comparison start/completion, requested/completed/ready country counts, timings and outcomes, preview opens, class/program changes and ITA verification clicks. Usage events include extension version and browser family, but not the selected class/program, route, travel date, prices or country codes.
+“Help improve MooFlights” is disabled by default. When you enable it and grant access to the MooFlights service, the extension sends completed Google Flights booking comparisons (routes, travel dates, carriers, cabin, country markets, currency, prices and booking-provider names) and confirmed ITA fare examples (including flight number, booking class and optional fare basis). It also sends flight context to request country recommendations and historical booking-class estimates. These payloads exclude Google URLs, booking links, account data and page text. The same consent also covers basic feature-usage events: comparison start/completion, requested/completed/ready country counts, timings and outcomes, preview opens, class/program changes and ITA verification clicks. On the first eligible manual Google Flights booking comparison for a page, opt-in analytics can also send counts of inspected offers by baggage, change and cancellation disclosure outcome. These counts contain no seller identifiers, fee amounts, conditions, or page text. Usage events include extension version and browser family, but not the selected class/program, route, travel date, prices or country codes.
 
 The service assigns a pseudonymous contributor ID and issues a random contributor credential, which the extension stores locally. This identifies an installation, separate from Google or MooTravel account identity; the backend stores a digest rather than the credential. Raw contributions remain until deleted; recommendations use a 90-day lookback. Disable sharing at any time to stop contributions and ordinary history requests.
 
@@ -75,6 +75,7 @@ The extension requests only the permissions needed for the current feature set:
 
 - `storage` for local settings, caches and optional contributor credentials.
 - Optional host access to the history API origin you explicitly configure and approve.
+- `activeTab` and `scripting` let the toolbar popup inspect a selected fare or a highlighted rule on a Trip.com flights tab while the popup is open. Ticket disclosures stay in memory on your device.
 - `clipboardWrite` for user-triggered copy actions.
 - Host access for ITA Matrix, Google Flights, public FX-rate sources, and bundled runtime pages listed in the extension
   manifest.
