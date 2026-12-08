@@ -216,7 +216,7 @@ function agencyPolicyDetails(seller: string, market: string): string {
   const rules = published
     .map((rule) => {
       const quote = `${policy.currency} ${rule.amount} / ${rule.unit}${rule.maxPerBooking !== undefined ? ` (max ${policy.currency} ${rule.maxPerBooking} / booking)` : ""}`;
-      return `<div class="rule"><b>${escapeHtml(tr(rule.action === "change" ? "feeChange" : "feeCancel"))}</b> ${escapeHtml(quote)}<small>${escapeHtml(rule.scope)}</small></div>`;
+      return `<div class="rule"><span class="rule-action">${escapeHtml(tr(rule.action === "change" ? "feeChange" : "feeCancel"))}</span><strong>${escapeHtml(quote)}</strong><small>${escapeHtml(rule.scope)}</small></div>`;
     })
     .join("");
   const links = policy.sources
@@ -225,7 +225,7 @@ function agencyPolicyDetails(seller: string, market: string): string {
         `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(new URL(url).hostname)}">${escapeHtml(tr("feeSource"))}${policy.sources.length > 1 ? ` ${i + 1}` : ""}</a>`,
     )
     .join(" · ");
-  const body = `${rules}<small>${links}</small>`;
+  const body = `${rules}<small class="fee-sources">${links}</small>`;
   return `<details class="fee" data-key="fee:${key}"><summary aria-label="${escapeHtml(tr("agencyPolicies"))} · ${escapeHtml(seller)}">${escapeHtml(feeLabel)}</summary><div class="fee-body">${body}</div></details>`;
 }
 

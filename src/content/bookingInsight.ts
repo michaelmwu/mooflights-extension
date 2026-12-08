@@ -96,9 +96,14 @@ export function updateBookingInsight(
       }
       .fee > summary {grid-area:1/3;justify-self:start;font-size:14px;text-decoration:underline}
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
-      .fee-body {grid-column:1/-1;overflow-wrap:anywhere;padding:4px 0}
+      .fee-body {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;
+        min-width:0;max-width:70ch;margin:3px 0 6px 12px;padding:4px 10px;border-inline-start:2px solid var(--line);
+        font-size:13px;line-height:1.4;overflow-wrap:anywhere}
       .fee:not([open]) > .fee-body {display:none}
-      .rule + .rule {margin-top:4px}.rule small {display:block}
+      .rule {grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline}
+      .rule-action {opacity:.8}.rule strong {font-weight:500;font-variant-numeric:tabular-nums}
+      .rule small {grid-column:1/-1;font-size:12px}
+      .fee-sources {grid-column:1/-1;font-size:12px}
       .result-actions {font-size:12px;padding:3px 0}
       .more > summary {width:100%;min-height:44px;border-top:1px solid var(--line);padding:6px 0;font-size:14px;font-weight:500}
       .cache-note {margin:3px 0 0}
