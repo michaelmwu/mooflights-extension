@@ -114,12 +114,18 @@ test("reads an offline agency policy only for its seller and market", async ({
       currency: "USD",
       checked: "2026-12-08",
       sources: ["https://example.org/terms"],
-      rules: [{ action: "change", status: "published", amount: 25, unit: "booking", scope: "Standard service" }],
+      rules: [
+        { action: "change", status: "published", amount: 25, unit: "booking", scope: "Standard service" },
+        { action: "cancel", status: "booking_specific", scope: "Check fare" },
+      ],
     };
     await chrome.storage.local.set({
       mooAgencyPolicyCacheV1: {
         fetchedAt: Date.now(),
-        catalog: { version: 1, policies: [policy, { ...policy, seller: "South Africa Deals" }] },
+        catalog: {
+          version: 1,
+          policies: [policy, { ...policy, market: "ZA", seller: "South Africa Deals", rules: [policy.rules[1]] }],
+        },
       },
     });
   });
@@ -132,14 +138,14 @@ test("reads an offline agency policy only for its seller and market", async ({
   const market = insight.locator('[data-key="market:US"]');
   await market.locator("summary").first().click();
   await market.getByLabel("Agency fee policies · Example Travel").click();
-  await expect(market.locator(".rule summary")).toContainText("USD 25");
-  await market.locator(".rule summary").press("Enter");
+  await expect(market.locator(".rule")).toContainText("USD 25");
+  await expect(market.locator(".fee-body")).not.toContainText(/Check fare|2026-12-08/);
   await expect(market.getByText("Standard service")).toBeVisible();
   await expect(market.getByRole("link", { name: "Source" })).toHaveAttribute("href", "https://example.org/terms");
   const other = insight.locator('[data-key="market:ZA"]');
   await other.locator("summary").first().click();
-  await other.getByLabel("Agency fee policies · South Africa Deals").click();
-  await expect(other.locator(".fee-body")).toContainText("No verified policy");
+  await expect(other.locator(".offer-list")).toBeVisible();
+  await expect(other.locator(".fee")).toHaveCount(0);
 });
 
 test("opens Google Flights country comparison tabs from a routed US booking page", async ({

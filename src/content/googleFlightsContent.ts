@@ -186,9 +186,8 @@ let agencyPolicies: AgencyPolicy[] | null = null;
 let agencyPolicyState: "idle" | "loading" | "ready" | "failed" = "idle";
 
 async function requestAgencyPolicies(): Promise<void> {
-  if (agencyPolicyState === "loading") return;
+  if (agencyPolicyState === "loading" || agencyPolicyState === "ready") return;
   agencyPolicyState = "loading";
-  renderInlineBookingComparison();
   const result = await safeChromeCall(() => chrome.runtime.sendMessage({ command: "loadAgencyPolicies" }), null);
   agencyPolicies = Array.isArray(result) ? result : null;
   agencyPolicyState = agencyPolicies ? "ready" : "failed";
@@ -202,35 +201,21 @@ function agencyPolicyDetails(seller: string, market: string): string {
   const tr = t();
   const key = escapeHtml(JSON.stringify([market, seller]));
   const feeLabel = escapeHtml(tr("feeShort"));
-  let body = escapeHtml(
-    tr(
-      agencyPolicyState === "failed"
-        ? "agencyPoliciesUnavailable"
-        : agencyPolicyState === "ready"
-          ? "agencyPoliciesMissing"
-          : "checking",
-    ),
-  );
-  if (agencyPolicyState === "failed")
-    body += ` <button data-action="agency-policies">${escapeHtml(tr("feeRetry"))}</button>`;
-  if (policy) {
-    const rules = policy.rules
-      .map((rule, index) => {
-        const quote =
-          rule.status === "published"
-            ? `${policy.currency} ${rule.amount} / ${rule.unit}${rule.maxPerBooking !== undefined ? ` (max ${policy.currency} ${rule.maxPerBooking} / booking)` : ""}`
-            : tr(rule.status === "booking_specific" ? "feeVaries" : "feeUnknown");
-        return `<details class="rule" data-key="rule:${key}:${index}"><summary><b>${escapeHtml(tr(rule.action === "change" ? "feeChange" : "feeCancel"))}</b><span>${escapeHtml(quote)}</span></summary><small>${escapeHtml(rule.scope)}</small></details>`;
-      })
-      .join("");
-    const links = policy.sources
-      .map(
-        (url, i) =>
-          `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(new URL(url).hostname)}">${escapeHtml(tr("feeSource"))}${policy.sources.length > 1 ? ` ${i + 1}` : ""}</a>`,
-      )
-      .join(" · ");
-    body = `${rules}<small>${escapeHtml(policy.checked)} · ${links}</small>`;
-  }
+  const published = policy?.rules.filter((rule) => rule.status === "published");
+  if (!policy || !published?.length) return "";
+  const rules = published
+    .map((rule) => {
+      const quote = `${policy.currency} ${rule.amount} / ${rule.unit}${rule.maxPerBooking !== undefined ? ` (max ${policy.currency} ${rule.maxPerBooking} / booking)` : ""}`;
+      return `<div class="rule"><b>${escapeHtml(tr(rule.action === "change" ? "feeChange" : "feeCancel"))}</b> ${escapeHtml(quote)}<small>${escapeHtml(rule.scope)}</small></div>`;
+    })
+    .join("");
+  const links = policy.sources
+    .map(
+      (url, i) =>
+        `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(new URL(url).hostname)}">${escapeHtml(tr("feeSource"))}${policy.sources.length > 1 ? ` ${i + 1}` : ""}</a>`,
+    )
+    .join(" · ");
+  const body = `${rules}<small>${links}</small>`;
   return `<details class="fee" data-key="fee:${key}"><summary aria-label="${escapeHtml(tr("agencyPolicies"))} · ${escapeHtml(seller)}">${feeLabel}</summary><div class="fee-body">${body}</div></details>`;
 }
 
@@ -1551,6 +1536,7 @@ function renderInlineBookingComparison(): void {
   updateBookingInsight(
     state.pageKey,
     translate("bookingMarkets"),
+    selected,
     () => {
       const action = renderComparisonAction({
         action: "compare-countries",
@@ -1562,9 +1548,12 @@ function renderInlineBookingComparison(): void {
         <select data-role="inline-country" aria-label="${escapeHtml(translate("addCountry"))}" ${disabled}><option value="">${escapeHtml(translate("addCountryPlaceholder"))}</option>
         ${countryOptions()
           .filter((c) => !selected.includes(c.code))
-          .map((c) => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.label)} (${escapeHtml(c.code)})</option>`)
+          .map(
+            (c) =>
+              `<option value="${escapeHtml(c.code)}">${flagEmoji(c.code)} ${escapeHtml(c.label)} (${escapeHtml(c.code)})</option>`,
+          )
           .join("")}</select>
-        <div class="chips">${selected.map((code) => `<button data-action="remove-country" data-code="${code}" aria-label="${escapeHtml(translate("removeAirportCode", { code: panelCountryDisplayName(code) }))}" ${disabled}>${code} ×</button>`).join("")}</div>
+        <div class="chips">${selected.map((code) => `<button data-action="remove-country" data-code="${code}" aria-label="${escapeHtml(translate("removeAirportCode", { code: panelCountryDisplayName(code) }))}" ${disabled}><span aria-hidden="true">${flagEmoji(code)}</span> ${escapeHtml(code)} ×</button>`).join("")}</div>
         <div class="presets">${(["country-recommended", "country-all", "country-clear"] as const).map((val, i) => `<button data-action="${val}" ${disabled}>${escapeHtml(translate((["recommended", "allUseful", "clear"] as const)[i]))}</button>`).join("")}</div></div></details>`;
       const markets = [...state.results].sort(compareCountryResultDisplayOrder).map((result) => {
         const best = result.cheapest;
@@ -1574,7 +1563,7 @@ function renderInlineBookingComparison(): void {
               `<div class="offer"><span>${escapeHtml(option.provider)}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}</div>`,
           )
           .join("");
-        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span>${escapeHtml(panelCountryDisplayName(result.country))}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b>${escapeHtml(best?.priceText || "—")}</b></summary>
+        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span>${escapeHtml(panelCountryDisplayName(result.country))}</span></span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b>${escapeHtml(best?.priceText || "—")}</b></summary>
           <div class="offer-list">${offers}${renderResultActions(result)}</div></details>`;
       });
       const firstPrice = state.results[0]?.cheapest;
@@ -1607,8 +1596,8 @@ function renderInlineBookingComparison(): void {
           if (
             el instanceof HTMLDetailsElement &&
             el.open &&
-            el.classList.contains("fee") &&
-            agencyPolicyState === "idle"
+            el.classList.contains("result") &&
+            (agencyPolicyState === "idle" || agencyPolicyState === "failed")
           )
             void requestAgencyPolicies();
         },
@@ -2190,10 +2179,11 @@ function loadPanelUiState(): {
   position: PanelPosition;
   collapsePosition: PanelPosition | null;
 } {
+  const defaultMinimized = location.pathname === "/travel/flights/booking" && window.innerWidth <= 600;
   try {
     const raw = sessionStorage.getItem(PANEL_UI_STORAGE_KEY);
     if (!raw) {
-      return { minimized: false, position: DEFAULT_PANEL_POSITION, collapsePosition: null };
+      return { minimized: defaultMinimized, position: DEFAULT_PANEL_POSITION, collapsePosition: null };
     }
     const parsed = JSON.parse(raw) as {
       minimized?: unknown;
@@ -2207,7 +2197,7 @@ function loadPanelUiState(): {
       collapsePosition: isPanelPosition(parsed.collapsePosition) ? parsed.collapsePosition : null,
     };
   } catch {
-    return { minimized: false, position: DEFAULT_PANEL_POSITION, collapsePosition: null };
+    return { minimized: defaultMinimized, position: DEFAULT_PANEL_POSITION, collapsePosition: null };
   }
 }
 
@@ -3743,9 +3733,6 @@ function installPanelDelegates(root: ShadowRoot): void {
               : [],
         );
         render();
-        break;
-      case "agency-policies":
-        void requestAgencyPolicies();
         break;
       case "compare-countries":
         void compareCountries();
