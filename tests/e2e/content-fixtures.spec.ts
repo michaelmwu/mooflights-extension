@@ -61,6 +61,9 @@ test("compares the selected itinerary across country markets and sellers inline"
   await setGoogleFlightsCountries(extensionServiceWorker, ["US", "ZA"]);
   await routeGoogleFlightsBookingFixtures(context);
   await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  await page.addStyleTag({
+    content: ".gN1nAc { display:block; border:1px solid #888 } .ogfYpf {font-family:Arial,sans-serif}",
+  });
   const insight = page.locator("main #mooflights-booking-insight");
   const editor = insight.locator(".editor");
   await editor.locator("summary").press("Enter");
@@ -73,6 +76,21 @@ test("compares the selected itinerary across country markets and sellers inline"
   expect(new URL((await tab).url()).searchParams.get("tfs")).toBe("e2e-fixture");
   const za = insight.locator('[data-key="market:ZA"]');
   await expect(za.locator("summary").first()).toContainText("South Africa Deals");
+  await expect(insight.locator(".current-market")).toHaveCount(1);
+  await expect(insight.locator('[data-key="market:US"] .current-market')).toContainText("current");
+  const joined = await insight.evaluate((host) => {
+    const row = host.nextElementSibling;
+    const seller = row?.querySelector(".ogfYpf");
+    const title = host.shadowRoot?.querySelector(".headline");
+    return Boolean(
+      row &&
+        seller &&
+        title &&
+        Math.abs(row.getBoundingClientRect().top - host.getBoundingClientRect().bottom) < 1 &&
+        getComputedStyle(title).fontFamily === getComputedStyle(seller).fontFamily,
+    );
+  });
+  expect(joined).toBe(true);
   await expect(za.locator(".offer-list")).toBeHidden();
   const priceLink = za.getByRole("link", { name: /\$870.*South Africa/ });
   const countryTab = context.waitForEvent("page");

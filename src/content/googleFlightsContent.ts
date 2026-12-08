@@ -1616,7 +1616,11 @@ function renderInlineBookingComparison(): void {
           best?.priceText && countryLink
             ? `<a class="market-price" href="${countryLink}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(best.priceText)} · ${countryLabel} · ${escapeHtml(panelCountryDisplayName(result.country))}">${escapeHtml(best.priceText)}</a>`
             : `<b>${escapeHtml(best?.priceText || "—")}</b>`;
-        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span>${escapeHtml(panelCountryDisplayName(result.country))}</span></span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small>${price}</summary>
+        const current =
+          result.country === local && isRealCountryCode(local)
+            ? `<span class="current-market">· ${escapeHtml(translate("current"))}</span>`
+            : "";
+        return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary><span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span>${escapeHtml(panelCountryDisplayName(result.country))}</span>${current}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small>${price}</summary>
           <div class="offer-list">${offers}${!best?.priceText && countryLink ? `<a href="${countryLink}" target="_blank" rel="noopener noreferrer">${countryLabel}</a>` : ""}</div></details>`;
       });
       const firstPrice = state.results[0]?.cheapest;
