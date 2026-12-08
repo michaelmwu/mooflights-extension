@@ -1,3 +1,4 @@
+import { type FeeCoverage, validFeeCoverage } from "./feeCoverage";
 export const ANALYTICS_CONSENT_VERSION = "analytics-v1";
 export type ComparisonSurface =
   | "google-flights-search"
@@ -10,6 +11,7 @@ export type PreviewEvent =
   | "fare-preview.program-changed"
   | "fare-preview.verify-clicked";
 export type UsageSignal =
+  | { eventName: "fee-coverage.observed"; surface: "google-flights-booking"; coverage: FeeCoverage }
   | { eventName: PreviewEvent; surface: "google-flights-search" }
   | { eventName: "comparison.started"; surface: ComparisonSurface; runId: string; requestedCountryCount: number }
   | {
@@ -50,7 +52,10 @@ export function validatedUsageSignal(value: unknown): UsageSignal | null {
   if (typeof signal.eventName !== "string" || typeof signal.surface !== "string" || !SURFACES.has(signal.surface))
     return null;
   const keys = ["eventName", "surface"];
-  if (PREVIEW_EVENTS.has(signal.eventName)) {
+  if (signal.eventName === "fee-coverage.observed") {
+    if (signal.surface !== "google-flights-booking" || !validFeeCoverage(signal.coverage)) return null;
+    keys.push("coverage");
+  } else if (PREVIEW_EVENTS.has(signal.eventName)) {
     if (signal.surface !== "google-flights-search") return null;
   } else {
     if (signal.eventName !== "comparison.started" && signal.eventName !== "comparison.completed") return null;

@@ -114,6 +114,8 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     if (
       signal &&
       sender.tab?.url &&
+      (signal.eventName !== "fee-coverage.observed" ||
+        (isGoogleFlightsSender(sender.tab.url) && new URL(sender.tab.url).pathname === "/travel/flights/booking")) &&
       (isGoogleFlightsSender(sender.tab.url) || isSkyscannerFlightsPageUrl(sender.tab.url))
     )
       void recordUsage(signal);

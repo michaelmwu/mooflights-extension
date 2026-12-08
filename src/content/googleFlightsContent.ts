@@ -13,6 +13,7 @@ import {
   type SearchResult,
 } from "../shared/countryComparison";
 import { routeSpecificCrossProviderSearchUrl } from "../shared/crossProviderSearch";
+import { measureFeeCoverage } from "../shared/feeCoverage";
 import { flagEmoji } from "../shared/flags";
 import {
   DEFAULT_GOOGLE_FLIGHTS_COUNTRY_CODES,
@@ -2677,6 +2678,8 @@ function touchComparisonWatchdog(mode: "booking" | "search"): void {
   comparisonWatchdog.touch(state.comparingRequestId);
 }
 
+let measuredBookingPage = "";
+
 async function compareCountries(): Promise<void> {
   const selectedCountries = selectedGoogleFlightsCountries();
   if (selectedCountries.length === 0) {
@@ -2703,6 +2706,21 @@ async function compareCountries(): Promise<void> {
   const comparableCurrency = visibleCurrency;
   const comparePageKey = state.pageKey;
   const baseUrl = countryComparisonUrl(window.location.href, currentComparableCountryCode(), comparableCurrency);
+  if (
+    !isCurrentSkyscannerPage() &&
+    location.pathname === "/travel/flights/booking" &&
+    comparePageKey &&
+    measuredBookingPage !== comparePageKey
+  ) {
+    const coverage = measureFeeCoverage(document, location.href);
+    if (coverage) {
+      measuredBookingPage = comparePageKey;
+      sendRuntimeMessage({
+        command: "recordUsageEvent",
+        usageSignal: { eventName: "fee-coverage.observed", surface: "google-flights-booking", coverage },
+      });
+    }
+  }
   const baselineCandidate = parseCurrentBookingPage();
   const baseline = baselineCandidate && isRealCountryCode(baselineCandidate.country) ? baselineCandidate : null;
   state.baseline = baseline;

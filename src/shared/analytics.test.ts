@@ -33,3 +33,16 @@ it("keeps preview telemetry free of class choices, program names, routes and acc
   ])
     expect(validatedUsageSignal({ ...signal, ...extra })).toBeNull();
 });
+
+it("accepts only anonymous bounded fee counts with equal offer denominators", () => {
+  const group = { amount: 1, rule: 2, unresolved: 3, noSignal: 4 };
+  const coverage = { bag: group, change: group, cancel: group };
+  const signal = { eventName: "fee-coverage.observed", surface: "google-flights-booking", coverage };
+  expect(validatedUsageSignal(signal)).toEqual(signal);
+  for (const invalid of [
+    { ...coverage, seller: "X" },
+    { ...coverage, bag: { ...group, amount: 2 } },
+    { ...coverage, change: { ...group, quote: "secret" } },
+  ])
+    expect(validatedUsageSignal({ ...signal, coverage: invalid })).toBeNull();
+});

@@ -1894,3 +1894,43 @@ test("Trip.com reader isolates one selected fare and rejects conditional or part
     .evaluate((el) => el.append(" for members only"));
   expect(await read()).toEqual([]);
 });
+
+test("sends aggregate fee coverage once for repeated manual comparisons", async ({
+  context,
+  extensionServiceWorker,
+  page,
+}) => {
+  await setGoogleFlightsCountries(extensionServiceWorker, ["US", "ZA"]);
+  await routeGoogleFlightsBookingFixtures(context);
+  await extensionServiceWorker.evaluate(() => {
+    const sink = globalThis as typeof globalThis & { observedCoverage?: unknown[] };
+    sink.observedCoverage = [];
+    chrome.runtime.onMessage.addListener((message) => {
+      if (message.usageSignal?.eventName === "fee-coverage.observed")
+        sink.observedCoverage?.push(message.usageSignal.coverage);
+    });
+  });
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&curr=USD&gl=US");
+  const row = page.locator("main .gN1nAc").first();
+  await row.evaluate((el) =>
+    el.insertAdjacentHTML(
+      "beforeend",
+      "<p>First checked bag: USD 40 per direction</p><p>Changes vary by ticket</p><p>Non-refundable</p>",
+    ),
+  );
+  const compare = page.locator("#mooflights-booking-insight").getByRole("button", { name: "Compare", exact: true });
+  for (let i = 0; i < 2; i++) {
+    await compare.click();
+    await expect(compare).toBeVisible();
+  }
+  const events = await extensionServiceWorker.evaluate(
+    () => (globalThis as typeof globalThis & { observedCoverage?: unknown[] }).observedCoverage,
+  );
+  expect(events).toEqual([
+    {
+      bag: { amount: 1, rule: 0, unresolved: 0, noSignal: 1 },
+      change: { amount: 0, rule: 0, unresolved: 1, noSignal: 1 },
+      cancel: { amount: 0, rule: 1, unresolved: 0, noSignal: 1 },
+    },
+  ]);
+});
