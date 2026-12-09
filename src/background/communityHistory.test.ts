@@ -87,6 +87,48 @@ it.each(["history-v1", "community-v2"])(
     expect(fetchMock).not.toHaveBeenCalled();
   },
 );
+it("sends only a consented comparison action and stops on GPC or withdrawal", async () => {
+  const url = "https://api.example.com";
+  const privacy = { globalPrivacyControl: false };
+  vi.stubGlobal("navigator", privacy);
+  const { recordUsage } = await import("./communityHistory");
+  const signal = { eventName: "comparison.stalled", surface: "google-flights-search" } as const;
+
+  await recordUsage(signal);
+  expect(fetchMock).not.toHaveBeenCalled();
+  settings.communityHistory = { enabled: false, consentVersion: "community-v3", baseUrl: url };
+  await recordUsage(signal);
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  settings.communityHistory.enabled = true;
+  stored.mooFlightsHistoryContributorSessions = { [url]: "test-only-contributor-credential-1234567890" };
+  fetchMock.mockResolvedValue({ ok: true, status: 204 });
+  await recordUsage(signal);
+  const payloadCalls = fetchMock.mock.calls.filter(([target]) => String(target).endsWith("/usage-events"));
+  expect(payloadCalls).toHaveLength(1);
+  const [target, request] = payloadCalls[0];
+  expect(target).toBe(`${url}/api/extension/v1/usage-events`);
+  expect(request).toMatchObject({ method: "POST", credentials: "omit", redirect: "error" });
+  expect(JSON.parse(request.body)).toEqual({
+    browser: "chrome",
+    contractVersion: "v1",
+    eventName: "comparison.stalled",
+    extensionVersion: "0.0.10",
+    idempotencyKey: expect.any(String),
+    occurredAt: expect.any(String),
+    surface: "google-flights-search",
+  });
+
+  fetchMock.mockClear();
+  privacy.globalPrivacyControl = true;
+  await recordUsage(signal);
+  expect(fetchMock).not.toHaveBeenCalled();
+  privacy.globalPrivacyControl = false;
+  settings.communityHistory.enabled = false;
+  await recordUsage(signal);
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 it("uses one stored contributor credential and synchronizes combined consent before analytics", async () => {
   settings.communityHistory = { enabled: true, consentVersion: "community-v3", baseUrl: "https://api.example.com" };
   stored.mooFlightsHistoryContributorSessions = {
