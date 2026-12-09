@@ -13,7 +13,7 @@ describe("Moo Account build configuration", () => {
   it("requires issuer, public client id, and resource audience together", () => {
     expect(() =>
       resolveAuthBuildConfig({
-        MOOFLIGHTS_AUTH_ISSUER: "https://id.michaelmwu.com",
+        MOOFLIGHTS_AUTH_ISSUER: "https://auth.travelwithmoo.com",
         MOOFLIGHTS_AUTH_CLIENT_ID: "mooflights-extension",
       }),
     ).toThrow("MOOFLIGHTS_AUTH_AUDIENCE");
@@ -21,25 +21,25 @@ describe("Moo Account build configuration", () => {
 
   it("preserves exact identifiers and derives only the issuer host permission", () => {
     const config = resolveAuthBuildConfig({
-      MOOFLIGHTS_AUTH_ISSUER: "https://id.michaelmwu.com",
+      MOOFLIGHTS_AUTH_ISSUER: "https://auth.travelwithmoo.com",
       MOOFLIGHTS_AUTH_CLIENT_ID: "mooflights-extension",
-      MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mootravel.app",
+      MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mooflights.com",
     });
 
     expect(config).toEqual({
       enabled: true,
-      issuer: "https://id.michaelmwu.com",
+      issuer: "https://auth.travelwithmoo.com",
       clientId: "mooflights-extension",
-      audience: "https://api.mootravel.app",
+      audience: "https://api.mooflights.com",
     });
-    expect(authIssuerHostPermission(config)).toBe("https://id.michaelmwu.com/*");
+    expect(authIssuerHostPermission(config)).toBe("https://auth.travelwithmoo.com/*");
   });
 
   it("rejects insecure production origins but allows loopback HTTP in dev builds", () => {
     const insecure = {
       MOOFLIGHTS_AUTH_ISSUER: "http://id.example.test",
       MOOFLIGHTS_AUTH_CLIENT_ID: "mooflights-extension",
-      MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mootravel.app",
+      MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mooflights.com",
     };
     expect(() => resolveAuthBuildConfig(insecure)).toThrow("must use HTTPS");
     expect(() => resolveAuthBuildConfig(insecure, { devBuild: true })).toThrow("must use HTTPS");
@@ -61,28 +61,28 @@ describe("Moo Account build configuration", () => {
       resolveAuthBuildConfig({
         MOOFLIGHTS_AUTH_ISSUER: "https://id.example.test?tenant=moo",
         MOOFLIGHTS_AUTH_CLIENT_ID: "mooflights-extension",
-        MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mootravel.app",
+        MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mooflights.com",
       }),
     ).toThrow("query string or fragment");
     expect(() =>
       resolveAuthBuildConfig({
         MOOFLIGHTS_AUTH_ISSUER: "https://id.example.test#fragment",
         MOOFLIGHTS_AUTH_CLIENT_ID: "mooflights-extension",
-        MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mootravel.app",
+        MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mooflights.com",
       }),
     ).toThrow("query string or fragment");
     expect(() =>
       resolveAuthBuildConfig({
         MOOFLIGHTS_AUTH_ISSUER: "https://id.example.test",
         MOOFLIGHTS_AUTH_CLIENT_ID: "mooflights-extension",
-        MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mootravel.app?resource=moo",
+        MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mooflights.com?resource=moo",
       }),
     ).toThrow("query string or fragment");
     expect(() =>
       resolveAuthBuildConfig({
         MOOFLIGHTS_AUTH_ISSUER: "https://id.example.test",
         MOOFLIGHTS_AUTH_CLIENT_ID: "mooflights-extension",
-        MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mootravel.app#fragment",
+        MOOFLIGHTS_AUTH_AUDIENCE: "https://api.mooflights.com#fragment",
       }),
     ).toThrow("query string or fragment");
   });

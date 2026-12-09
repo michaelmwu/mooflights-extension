@@ -10,9 +10,9 @@ is a public client and uses Authorization Code with PKCE S256 through `chrome.id
 Build-time configuration:
 
 ```text
-MOOFLIGHTS_AUTH_ISSUER=https://id.michaelmwu.com
+MOOFLIGHTS_AUTH_ISSUER=https://auth.travelwithmoo.com
 MOOFLIGHTS_AUTH_CLIENT_ID=<registered-public-client-id>
-MOOFLIGHTS_AUTH_AUDIENCE=https://api.mootravel.app
+MOOFLIGHTS_AUTH_AUDIENCE=https://api.mooflights.com
 ```
 
 The audience is sent as the RFC 8707 `resource` parameter on authorization, code exchange, and refresh. The issuer must

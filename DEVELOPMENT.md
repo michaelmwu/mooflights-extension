@@ -42,9 +42,9 @@ Account support is disabled when all account variables are absent. A partial con
 cannot silently ship a mismatched issuer or client:
 
 ```sh
-MOOFLIGHTS_AUTH_ISSUER=https://id.michaelmwu.com \
+MOOFLIGHTS_AUTH_ISSUER=https://auth.travelwithmoo.com \
 MOOFLIGHTS_AUTH_CLIENT_ID=mooflights-extension-dev \
-MOOFLIGHTS_AUTH_AUDIENCE=https://api.mootravel.app \
+MOOFLIGHTS_AUTH_AUDIENCE=https://api.mooflights.com \
 bun run build:dev
 ```
 

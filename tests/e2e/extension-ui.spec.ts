@@ -9,8 +9,8 @@ test("loads the Manifest V3 service worker", async ({ extensionId, extensionServ
   expect(manifest.permissions).not.toContain("alarms");
   expect(JSON.stringify(manifest.content_scripts)).not.toContain("/social/");
   expect(manifest.permissions).toContain("identity");
-  expect(manifest.host_permissions).toContain("https://id.michaelmwu.com/*");
-  expect(manifest.host_permissions).not.toContain("https://api.mootravel.app/*");
+  expect(manifest.host_permissions).toContain("https://auth.travelwithmoo.com/*");
+  expect(manifest.host_permissions).not.toContain("https://api.mooflights.com/*");
 });
 
 test("renders the popup against extension storage defaults", async ({ openExtensionPage, context }) => {
