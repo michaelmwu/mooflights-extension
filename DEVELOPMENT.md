@@ -42,9 +42,9 @@ Account support is disabled when all account variables are absent. A partial con
 cannot silently ship a mismatched issuer or client:
 
 ```sh
-MOOFLIGHTS_AUTH_ISSUER=https://id.michaelmwu.com \
+MOOFLIGHTS_AUTH_ISSUER=https://auth.travelwithmoo.com \
 MOOFLIGHTS_AUTH_CLIENT_ID=mooflights-extension-dev \
-MOOFLIGHTS_AUTH_AUDIENCE=https://api.mootravel.app \
+MOOFLIGHTS_AUTH_AUDIENCE=https://api.mooflights.com \
 bun run build:dev
 ```
 
@@ -154,13 +154,60 @@ bun run release:verify
 - `CI`: runs on pull requests and pushes to `main`; installs with Bun, runs Biome, typecheck, tests, and production build.
 - `Release Extension Package`: runs manually or on `v*` tags; verifies the repo, checks the release tag matches the extension version when provided, builds versioned Chrome `artifacts/mooflights-*.zip` and `artifacts/mooflights-*.crx` packages plus the Firefox `artifacts/mooflights-firefox-*.xpi` package, uploads the package artifacts, generates GitHub release notes from the tag history, and attaches the packages to a single GitHub release for that source version. Manual runs can omit `release_tag` to build only, use the default `next_patch` strategy to package the next unused patch version as a build artifact, choose `next_minor` for a `0.1.0`-style bump, or provide an existing `vX.Y.Z` tag to create/update a draft release.
 
-The release workflow intentionally does not publish to the Chrome Web Store or sign Firefox packages yet. Until Mu Travel
-LLC has the relevant store automation credentials, store submission and Mozilla Add-ons signing remain manual and outside
-GitHub Actions. The Firefox XPI attached to GitHub releases is unsigned and intended for Mozilla Add-ons submission or
-developer testing.
+- `Chrome Web Store Submission`: runs on demand for an existing published GitHub release. It downloads the release's Chrome ZIP, verifies the archive and manifest version, and defaults to a dry run.
 
 Neither workflow needs backend secrets. The extension build must not read `.env`. Release workflows that enable Moo
 Account need only the non-secret issuer, public client ID, and resource audience values.
+
+For live submissions, GitHub Actions uses a short-lived OAuth token for a dedicated Google Cloud service account:
+
+1. Enable the Chrome Web Store API and IAM Service Account Credentials API in Google Cloud, then link the service account email in the Chrome Web Store Developer Dashboard. The store listing must already exist. Follow [Google's service account setup guide](https://developer.chrome.com/docs/webstore/service-accounts).
+2. Set up a GitHub OIDC workload identity provider and grant the matching GitHub identity `roles/iam.workloadIdentityUser` on that service account. Restrict the provider to this repository and the submission workflow on `main`. For example, use the following provider attribute condition with GitHub's OIDC claims. Follow [Google's deployment pipeline federation guide](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines).
+
+   ```text
+   assertion.repository == 'michaelmwu/mooflights-extension' &&
+   assertion.workflow_ref == 'michaelmwu/mooflights-extension/.github/workflows/chrome-webstore-prototype.yml@refs/heads/main' &&
+   assertion.event_name == 'workflow_dispatch'
+   ```
+
+3. Set these GitHub Actions repository **variables**:
+
+   - `CHROME_WEBSTORE_WIF_PROVIDER` — full provider resource name (`projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER`).
+   - `CHROME_WEBSTORE_SERVICE_ACCOUNT` — linked Google Cloud service account email.
+
+4. Set these GitHub Actions repository **secrets** using the IDs from the Developer Dashboard:
+
+   - `CHROME_WEBSTORE_PUBLISHER_ID`
+   - `CHROME_WEBSTORE_EXTENSION_ID`
+
+In **Actions → Chrome Web Store Submission → Run workflow**, select `main`, enter the published tag, and leave **dry_run** enabled for the first run. For a live run, disable **dry_run** and choose `DEFAULT_PUBLISH` to publish after Google approves the submission or `STAGED_PUBLISH` to publish later. Enable **upload_only** to upload without submitting for review.
+
+A dry run verifies the archive and previews the request without authenticating to Google. Enable **status_only** on `main` to verify authentication and check the store listing without a release tag or upload. For local CLI use, the submission script also accepts the existing client ID, client secret, and refresh token as an alternative to `CHROME_WEBSTORE_ACCESS_TOKEN`.
+
+### Firefox Add-ons
+
+Create the first public listing in the [Firefox Add-ons Developer Hub](https://addons.mozilla.org/developers/).
+Prepare both the published XPI and a matching reviewer source archive with build instructions:
+
+```sh
+bash scripts/prepare-firefox-submission.sh v0.0.11 artifacts/firefox-submission-0.0.11
+```
+
+Upload the XPI and source ZIP to the listing. Use the `AGPL-3.0-only` license and keep the add-on ID
+`extension@mooflights.com`. Use the project's [privacy policy](./PRIVACY.md) for the listing.
+
+After the first listing is approved, add Mozilla's API credentials to the `firefox-addons` GitHub Actions environment
+as secrets named `JWT_ISSUER` and `JWT_SECRET`, then set the repository Actions variable `FIREFOX_ADDONS_AUTO_SUBMIT`
+to `true`. The environment accepts only `main`.
+
+Once enabled, publishing a stable GitHub release queues Firefox submission on `main`. Releases published by the
+packaging workflow dispatch the submission directly after attaching the assets. Drafts and prereleases are excluded.
+The submission verifies the release XPI, lints it with Mozilla's `web-ext`, and uploads the package and matching
+source archive for review. The workflow reports submission, while Mozilla handles signing and review.
+To check or retry a published release, run **Firefox Add-ons Submission** on `main` with the release tag.
+The dry-run option defaults to on and does not contact Mozilla.
+
+The extension build must not read `.env`.
 
 ## Stable Unpacked Extension Path
 
@@ -196,3 +243,11 @@ expectation if you add it to Conductor.
 - Popup and options pages are static HTML files plus bundled React entrypoints.
 - Static data that must work offline belongs in `src/shared/data/`.
 - Backend debugging still goes through HTTP API endpoints. Do not put `POSTGRES_URL` or direct database credentials into extension settings.
+
+### Social beta
+
+The popup entry is **Try social features**. An invited tester signs in, confirms their display name, and chooses **Join beta**. On later visits the link reads **Friends**. Joining does not enable automatic sharing.
+
+Both store targets omit social features by default. To test locally, supply the existing Moo Account issuer, client ID, and API audience build settings, then set `MOOFLIGHTS_SOCIAL_BETA=1` for the build. The API must separately enable the beta and allow the tester's OIDC subject. Keep ordinary release builds on the default until the same-listing update is approved for the pilot. Expanding that cohort uses the same installation and account data.
+
+Run `bun run test:social` for Chromium and Firefox activation, delayed interests, and observed-fare fixtures. These fixtures simulate account and extension messages. Validate the real issuer, token refresh, sign-out, and revoked access on installed Chrome and Firefox builds before inviting testers.

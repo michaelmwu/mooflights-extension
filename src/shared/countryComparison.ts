@@ -33,6 +33,7 @@ export type SearchResult = {
   timeText?: string;
   durationText?: string;
   stopsText?: string;
+  legStops?: number[];
   itineraryKey?: string;
   matchConfidence: "high" | "medium";
 };

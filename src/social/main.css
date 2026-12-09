@@ -1,0 +1,77 @@
+:root {
+  font:
+    16px / 1.5 system-ui,
+    sans-serif;
+  color-scheme: light dark;
+}
+body {
+  max-width: 640px;
+  margin: 40px auto;
+  padding: 0 16px;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+h1 {
+  font-size: 1.6rem;
+}
+h2 {
+  font-size: 1.15rem;
+}
+section,
+details {
+  border-block-start: 1px solid #8887;
+  padding: 16px 0;
+}
+button,
+a,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  padding: 6px 12px;
+  cursor: pointer;
+}
+input,
+select,
+textarea {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 5px;
+}
+label {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0;
+}
+label:has([type="checkbox"]) {
+  display: flex;
+  gap: 6px;
+}
+button + button {
+  margin-left: 6px;
+}
+ul {
+  padding-left: 20px;
+}
+li {
+  margin-block: 8px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+[role="alert"] {
+  color: light-dark(#9d321d, #ffad98);
+}
+output {
+  display: block;
+  overflow-wrap: anywhere;
+}
+a {
+  color: light-dark(#126b66, #82d9d1);
+}

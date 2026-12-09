@@ -6,7 +6,7 @@ import type { MooAccountSessionStore, PersistedMooAccountSession } from "./accou
 const NOW = Date.parse("2026-07-10T12:00:00.000Z");
 const ISSUER = "https://id.example.test";
 const CLIENT_ID = "mooflights-extension";
-const AUDIENCE = "https://api.mootravel.app";
+const AUDIENCE = "https://api.mooflights.com";
 const REDIRECT_URI = "https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/moo-account";
 const SIGNING_KEY_ID = "test-signing-key";
 const signingKeyPair = crypto.subtle.generateKey(

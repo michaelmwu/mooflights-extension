@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "0.0.10",
+  "version": "0.0.12",
   "default_locale": "en",
   "description": "__MSG_extensionDescription__",
   "icons": {
@@ -99,6 +99,7 @@
     "https://cdn.jsdelivr.net/*",
     "https://api.fxratesapi.com/*"
   ],
-  "permissions": ["storage", "clipboardWrite"],
-  "options_page": "options/index.html"
+  "permissions": ["storage", "clipboardWrite", "activeTab", "scripting"],
+  "options_page": "options/index.html",
+  "optional_host_permissions": ["https://app.mooflights.com/*"]
 }

@@ -148,6 +148,10 @@ export function googleFlightsPlaceToSkyscannerCode(code: string): ProviderPlaceC
   return GOOGLE_FLIGHTS_PLACE_INDEX.get(normalizeProviderCode(code))?.codes.skyscanner;
 }
 
+export function skyscannerCityName(code: string): string | undefined {
+  return providerPlaceIndex("skyscanner").get(normalizeProviderCode(code))?.label;
+}
+
 export function skyscannerPlaceToGoogleFlightsCode(code: string): string | undefined {
   return SKYSCANNER_TO_GOOGLE_FLIGHTS_SEARCH_CODE[normalizeProviderCode(code)];
 }

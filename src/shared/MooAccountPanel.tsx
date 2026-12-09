@@ -1,4 +1,5 @@
 import type React from "react";
+import { useEffect, useState } from "react";
 import type { createTranslator } from "./i18n";
 import { useMooAccount } from "./useMooAccount";
 import "./mooAccount.css";
@@ -17,6 +18,21 @@ function ConfiguredMooAccountPanel(props: {
 }): React.ReactElement {
   const { t } = props;
   const account = useMooAccount();
+  const [joined, setJoined] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (__MOOFLIGHTS_SOCIAL_BETA__ && account.state?.status === "signed-in" && !chrome.extension.inIncognitoContext) {
+      void chrome.runtime
+        .sendMessage({ command: "social:available" })
+        .then((value) => {
+          if (active) setJoined(value === true);
+        })
+        .catch(() => undefined);
+    } else setJoined(false);
+    return () => {
+      active = false;
+    };
+  }, [account.state?.status]);
   const signingIn = account.pendingCommand === "mooAccount:signIn";
   const signingOut = account.pendingCommand === "mooAccount:signOut";
 
@@ -66,6 +82,11 @@ function ConfiguredMooAccountPanel(props: {
         </div>
       ) : null}
 
+      {__MOOFLIGHTS_SOCIAL_BETA__ && !chrome.extension.inIncognitoContext && (
+        <a href={chrome.runtime.getURL("social/index.html")} target="_blank" rel="noreferrer">
+          {joined ? "Friends" : "Try social features"}
+        </a>
+      )}
       {account.error ? (
         <p className="moo-account-error" role="alert">
           {account.error.message}
