@@ -87,32 +87,37 @@ test("persists Google Flights country settings from the options page", async ({ 
 
 test("bundles the Travel With Moo directory in Options", async ({ openExtensionPage }) => {
   const page = await openExtensionPage("options/index.html");
-  const directory = page.getByRole("region", { name: "More ways to travel with us" });
+  const directory = page.getByRole("region", { name: "Travel With Moo" });
 
   await expect(directory).toBeVisible();
   await expect(directory.getByRole("link", { name: "Travel With Moo ↗" })).toHaveAttribute(
     "href",
     "https://travelwithmoo.com/",
   );
-  await expect(directory.getByRole("heading", { level: 3 })).toHaveCount(6);
-  await expect(directory.getByRole("link", { name: "Install for Chrome ↗" })).toHaveAttribute(
+  await expect(directory.getByRole("heading", { name: "Flight tools" })).toBeVisible();
+  await expect(directory.getByRole("heading", { name: "Travel writing, guides, and deals" })).toBeVisible();
+  await expect(directory.getByRole("heading", { name: "MooFlights browser extension" })).toBeVisible();
+  await expect(directory.getByText("By Mu Travel LLC")).toBeVisible();
+  await expect(directory.getByRole("link", { name: "Install from the Chrome Web Store ↗" })).toHaveAttribute(
     "href",
     "https://chromewebstore.google.com/detail/mooflights/egnidmmimlldnapcakhoabcggfjnpioi",
+  );
+  await expect(directory.getByRole("link", { name: "Explore MooFlights features ↗" })).toHaveAttribute(
+    "href",
+    "https://mooflights.com/#features",
   );
   await expect(directory.getByRole("link", { name: "Public source ↗" })).toHaveAttribute(
     "href",
     "https://github.com/michaelmwu/mooflights-extension",
   );
-  await expect(directory.getByRole("link", { name: "Visit site ↗" })).toHaveCount(5);
 
   const destinations = await directory
-    .getByRole("link", { name: "Visit site ↗" })
+    .locator(".travel-directory-card")
     .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
   expect(destinations).toEqual([
-    "https://mooflights.com/",
     "https://michaelinasia.com/",
     "https://www.demflyers.com/",
-    "https://favorite-places.pages.dev/",
+    "https://favorites.demflyers.com/",
     "https://asiapremiumfares.com/",
   ]);
 });

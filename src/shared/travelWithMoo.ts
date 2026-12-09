@@ -1,46 +1,34 @@
 export const TRAVEL_WITH_MOO_URL = "https://travelwithmoo.com/";
+export const MOOFLIGHTS_SITE_URL = "https://mooflights.com/";
+export const MOOFLIGHTS_INSTALL_URL =
+  "https://chromewebstore.google.com/detail/mooflights/egnidmmimlldnapcakhoabcggfjnpioi";
+export const MOOFLIGHTS_SOURCE_URL = "https://github.com/michaelmwu/mooflights-extension";
 
 export type TravelWithMooProperty = {
   name: string;
   description: string;
-  links: { label: string; url: string }[];
+  url: string;
 };
 
 export const TRAVEL_WITH_MOO_PROPERTIES: TravelWithMooProperty[] = [
   {
-    name: "MooFlights browser extension",
-    description: "Browser tools for flight search, fare comparison, and mileage workflows.",
-    links: [
-      {
-        label: "Install for Chrome",
-        url: "https://chromewebstore.google.com/detail/mooflights/egnidmmimlldnapcakhoabcggfjnpioi",
-      },
-      { label: "Public source", url: "https://github.com/michaelmwu/mooflights-extension" },
-    ],
-  },
-  {
-    name: "MooFlights.com",
-    description: "The web home for MooFlights.",
-    links: [{ label: "Visit site", url: "https://mooflights.com/" }],
-  },
-  {
     name: "Michael in Asia",
-    description: "Michael Wu’s personal writing on travel and life in Asia.",
-    links: [{ label: "Visit site", url: "https://michaelinasia.com/" }],
+    description: "Michael Wu’s personal writing about life and travel in Asia.",
+    url: "https://michaelinasia.com/",
   },
   {
     name: "DEM Flyers",
-    description: "Travel stories and practical notes from the DEM Flyers contributors.",
-    links: [{ label: "Visit site", url: "https://www.demflyers.com/" }],
+    description: "Travel stories, trip reports, and points and miles tips from the DEM Flyers team.",
+    url: "https://www.demflyers.com/",
   },
   {
     name: "DEM Flyers Favorites",
-    description: "Contributor-authored city guides to places they would visit again.",
-    links: [{ label: "Visit site", url: "https://favorite-places.pages.dev/" }],
+    description: "City guides that collect favorite places to eat, drink, and explore.",
+    url: "https://favorites.demflyers.com/",
   },
   {
     name: "Asia Premium Fares",
-    description: "Premium-cabin fare finds for travelers in Asia.",
-    links: [{ label: "Visit site", url: "https://asiapremiumfares.com/" }],
+    description: "Deals on premium-cabin flights from Asia.",
+    url: "https://asiapremiumfares.com/",
   },
 ];

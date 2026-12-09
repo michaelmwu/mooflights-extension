@@ -444,38 +444,92 @@ button.secondary {
   margin-top: 3px;
 }
 
-.travel-directory-eyebrow {
-  margin: 0 0 3px;
+.travel-directory-heading h2 span,
+.travel-directory-arrow {
   color: #0f766e;
+}
+
+.travel-directory-heading p {
+  max-width: 620px;
+  margin: 6px 0 0;
+  color: #475569;
+}
+
+.travel-directory-group {
+  margin: 22px 0 10px;
+  color: #334155;
+  font-size: 16px;
+}
+
+.travel-directory-featured {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  border: 1px solid #99d5cc;
+  border-radius: 10px;
+  background: #f0fdfa;
+  padding: 16px;
+}
+
+.travel-directory-featured > div {
+  min-width: 0;
+}
+
+.travel-directory-featured h4,
+.travel-directory-featured p {
+  margin: 0;
+}
+
+.travel-directory-featured h4 {
+  color: #162033;
+  font-size: 16px;
+}
+
+.travel-directory-featured .travel-directory-author {
+  margin-top: 2px;
+  color: #64748b;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+}
+
+.travel-directory-featured .travel-directory-author + p {
+  margin-top: 7px;
+  color: #475569;
 }
 
 .travel-directory-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.travel-directory-grid li {
+  min-width: 0;
 }
 
 .travel-directory-card {
+  position: relative;
   display: grid;
   align-content: start;
   gap: 7px;
+  height: 100%;
   border: 1px solid #ccfbf1;
   border-radius: 8px;
   background: rgb(255 255 255 / 86%);
   padding: 14px;
+  color: inherit;
+  text-decoration: none;
 }
 
-.travel-directory-card h3,
+.travel-directory-card h4,
 .travel-directory-card p {
   margin: 0;
 }
 
-.travel-directory-card h3 {
+.travel-directory-card h4 {
+  padding-right: 20px;
   color: #162033;
   font-size: 15px;
 }
@@ -485,11 +539,32 @@ button.secondary {
   font-size: 13px;
 }
 
+.travel-directory-card:hover,
+.travel-directory-card:focus-visible {
+  border-color: #0f766e;
+}
+
+.travel-directory-card:hover h4 {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.travel-directory-card:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.travel-directory-arrow {
+  position: absolute;
+  top: 12px;
+  right: 13px;
+}
+
 .travel-directory-links {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 12px;
-  margin-top: 2px;
+  margin-top: 10px;
   font-size: 13px;
 }
 
