@@ -18,6 +18,13 @@ const synchronizedConsents = new Map<string, string>();
 let consentGeneration = 0;
 type RequestContext = { url: string; generation: number };
 
+function globalPrivacyControl(): boolean {
+  return (
+    (globalThis.navigator as (Navigator & { globalPrivacyControl?: boolean }) | undefined)?.globalPrivacyControl ===
+    true
+  );
+}
+
 class HistoryServiceError extends Error {
   constructor(readonly status: number) {
     super("History service unavailable.");
@@ -42,6 +49,7 @@ chrome.permissions.onRemoved?.addListener(() => {
 
 async function configuredUrl(purpose: "history" | "analytics" | "consent" = "history"): Promise<RequestContext | null> {
   const generation = consentGeneration;
+  if (purpose === "analytics" && globalPrivacyControl()) return null;
   const { communityHistory } = await loadCommunitySettings();
   if (purpose !== "consent" && !communityHistory.enabled) return null;
   const url = historyBaseUrl(communityHistory.baseUrl);
@@ -61,7 +69,8 @@ async function request(
   body?: unknown,
   token?: string,
 ): Promise<unknown> {
-  if (context.generation !== consentGeneration) throw new Error("Sharing settings changed.");
+  if (context.generation !== consentGeneration || (path === "usage-events" && globalPrivacyControl()))
+    throw new Error("Sharing settings changed.");
   const controller = new AbortController();
   controllers.add(controller);
   const timeout = setTimeout(() => controller.abort(), 2500);
@@ -85,10 +94,11 @@ async function request(
 async function consentPayload() {
   const { communityHistory } = await loadCommunitySettings();
   const enabled = communityHistory.enabled && (await hasCommunityPermission(communityHistory.baseUrl));
+  const analyticsEnabled = enabled && !globalPrivacyControl();
   return {
     historyEnabled: enabled,
-    analyticsEnabled: enabled,
-    analyticsConsentVersion: enabled ? ANALYTICS_CONSENT_VERSION : null,
+    analyticsEnabled,
+    analyticsConsentVersion: analyticsEnabled ? ANALYTICS_CONSENT_VERSION : null,
     retentionConsentVersion: enabled ? "aggregate-v1" : null,
   };
 }

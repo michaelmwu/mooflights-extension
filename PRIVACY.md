@@ -86,3 +86,5 @@ The extension requests only the permissions needed for the current feature set:
 For privacy questions or a prepared deletion request, email **support@mooflights.com**. Include only the request reference; never send your contributor credential.
 
 When you request agency fee policies in a booking comparison, the extension can download a public reference catalog from app.mooflights.com and cache it locally. The request contains no itinerary, seller list, account credentials or contributor ID. Seller and market matching happens on your device.
+
+When the browser exposes Global Privacy Control to MooFlights, optional feature-usage analytics stay off.
