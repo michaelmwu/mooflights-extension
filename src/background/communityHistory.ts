@@ -10,6 +10,7 @@ import {
 } from "../shared/communityHistory";
 import { hasCommunityPermission } from "../shared/communityPermissions";
 import { COMMUNITY_CONSENT_VERSION, historyBaseUrl, loadCommunitySettings } from "../shared/communitySettings";
+import { globalPrivacyControl } from "../shared/privacy";
 
 const SESSION_KEY = "mooFlightsHistoryContributorSessions";
 const controllers = new Set<AbortController>();
@@ -17,13 +18,6 @@ const sessionRequests = new Map<string, Promise<string>>();
 const synchronizedConsents = new Map<string, string>();
 let consentGeneration = 0;
 type RequestContext = { url: string; generation: number };
-
-function globalPrivacyControl(): boolean {
-  return (
-    (globalThis.navigator as (Navigator & { globalPrivacyControl?: boolean }) | undefined)?.globalPrivacyControl ===
-    true
-  );
-}
 
 class HistoryServiceError extends Error {
   constructor(readonly status: number) {
