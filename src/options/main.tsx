@@ -29,6 +29,7 @@ import {
 } from "../shared/mileageEarnings";
 import { ALWAYS_SHOWN_PROVIDER_IDS, LOCAL_PROVIDERS, providerConfidence } from "../shared/providers";
 import { DEFAULT_SETTINGS, loadSettings, mergeSettings, SETTINGS_KEY, saveSettings } from "../shared/storage";
+import { TRAVEL_WITH_MOO_PROPERTIES, TRAVEL_WITH_MOO_URL } from "../shared/travelWithMoo";
 import type { AirportFilters, ExtensionSettings } from "../shared/types";
 import { CommunityIcon } from "../ui/CommunityIcon";
 import "./options.css";
@@ -688,6 +689,36 @@ function Options(): React.ReactElement {
           persist={persist}
         />
       ) : null}
+
+      <section className="travel-directory" aria-labelledby="travel-with-moo-heading">
+        <div className="travel-directory-heading">
+          <div>
+            <p className="travel-directory-eyebrow">Travel With Moo</p>
+            <h2 id="travel-with-moo-heading">More ways to travel with us</h2>
+          </div>
+          <a href={TRAVEL_WITH_MOO_URL} target="_blank" rel="noreferrer">
+            Travel With Moo ↗
+          </a>
+        </div>
+        <p className="note">
+          Independent travel projects from Michael and collaborators. Each keeps its own authorship, voice, and design.
+        </p>
+        <div className="travel-directory-grid">
+          {TRAVEL_WITH_MOO_PROPERTIES.map((property) => (
+            <article key={property.name} className="travel-directory-card">
+              <h3>{property.name}</h3>
+              <p>{property.description}</p>
+              <div className="travel-directory-links">
+                {property.links.map((link) => (
+                  <a key={link.url} href={link.url} target="_blank" rel="noreferrer">
+                    {link.label} ↗
+                  </a>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
       <footer className="legal-footer">Copyright (c) 2026 Mu Travel LLC.</footer>
     </main>

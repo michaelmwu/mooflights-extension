@@ -15,6 +15,10 @@ test("renders the popup against extension storage defaults", async ({ openExtens
   await expect(page.getByText("Tools for Google Flights, Skyscanner, and ITA Matrix.")).toBeVisible();
   await expect(page.locator("header img")).toHaveJSProperty("naturalWidth", 64);
   await expect(page.getByRole("button", { name: "Options", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Travel With Moo" })).toHaveAttribute(
+    "href",
+    "https://travelwithmoo.com/",
+  );
   await expect(page.getByText("Open a flight search to use MooFlights")).toBeVisible();
   await expect(page.getByRole("link", { name: "Google Flights" })).toHaveAttribute(
     "href",
@@ -79,6 +83,38 @@ test("persists Google Flights country settings from the options page", async ({ 
   await expect(page.getByText("France")).toBeVisible();
   await page.getByRole("button", { name: "Remove FR" }).click();
   await expect(page.getByText("France")).toBeHidden();
+});
+
+test("bundles the Travel With Moo directory in Options", async ({ openExtensionPage }) => {
+  const page = await openExtensionPage("options/index.html");
+  const directory = page.getByRole("region", { name: "More ways to travel with us" });
+
+  await expect(directory).toBeVisible();
+  await expect(directory.getByRole("link", { name: "Travel With Moo ↗" })).toHaveAttribute(
+    "href",
+    "https://travelwithmoo.com/",
+  );
+  await expect(directory.getByRole("heading", { level: 3 })).toHaveCount(6);
+  await expect(directory.getByRole("link", { name: "Install for Chrome ↗" })).toHaveAttribute(
+    "href",
+    "https://chromewebstore.google.com/detail/mooflights/egnidmmimlldnapcakhoabcggfjnpioi",
+  );
+  await expect(directory.getByRole("link", { name: "Public source ↗" })).toHaveAttribute(
+    "href",
+    "https://github.com/michaelmwu/mooflights-extension",
+  );
+  await expect(directory.getByRole("link", { name: "Visit site ↗" })).toHaveCount(5);
+
+  const destinations = await directory
+    .getByRole("link", { name: "Visit site ↗" })
+    .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
+  expect(destinations).toEqual([
+    "https://mooflights.com/",
+    "https://michaelinasia.com/",
+    "https://www.demflyers.com/",
+    "https://favorite-places.pages.dev/",
+    "https://asiapremiumfares.com/",
+  ]);
 });
 
 test("keeps community history off by default and validates the API URL before consent", async ({

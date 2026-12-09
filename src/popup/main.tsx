@@ -16,6 +16,7 @@ import {
 import { createTranslator, htmlLang } from "../shared/i18n";
 import { DEFAULT_SETTINGS, loadSettings, mergeSettings, patchSettings, SETTINGS_KEY } from "../shared/storage";
 import { ticketDisclosures, visibleFareStatements } from "../shared/ticketTerms";
+import { TRAVEL_WITH_MOO_URL } from "../shared/travelWithMoo";
 import type { ExtensionSettings } from "../shared/types";
 import { CommunityIcon } from "../ui/CommunityIcon";
 import { FLIGHT_SITES, readActiveFlightTab, requestPanelStatus, type SupportedTab } from "./tabContext";
@@ -328,6 +329,9 @@ function Popup(): React.ReactElement {
       )}
 
       <footer>
+        <a className="travel-with-moo" href={TRAVEL_WITH_MOO_URL} target="_blank" rel="noreferrer">
+          Travel With Moo
+        </a>
         <button
           type="button"
           className="text-button"
