@@ -22,6 +22,7 @@ import {
   resumeHistorySharing,
 } from "./communityHistory";
 import { updateComparisonCache } from "./comparisonCache";
+import { createComparisonFailureReporter, isGoogleFlightsSearchSource } from "./comparisonDiagnostics";
 import { ComparisonTabRegistry, workerTabUrls } from "./comparisonTabs";
 import { fetchProviderMetadataWithCache } from "./providerMetadata";
 import { createSerialQueue } from "./serialQueue";
@@ -69,6 +70,7 @@ let tabCreateQueue = Promise.resolve();
 let lastTabCreatedAt = 0;
 const activeGoogleFlightsComparisonRuns = new Map<string, GoogleFlightsComparisonRun>();
 const serializeWorkerStorage = createSerialQueue();
+const reportComparisonFailure = createComparisonFailureReporter();
 const comparisonTabs = new ComparisonTabRegistry(
   chrome.storage.session || chrome.storage.local,
   getTabOrNull,
@@ -232,6 +234,14 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
           ok: false,
           error: message,
         });
+        if (
+          reportComparisonFailure &&
+          !isGoogleFlightsComparisonCancelled(error, run) &&
+          isGoogleFlightsSearchSource(sender.url || sender.tab?.url) &&
+          (!payload.baseUrl || isGoogleFlightsSearchSource(payload.baseUrl))
+        ) {
+          void reportComparisonFailure();
+        }
       });
     sendResponse({ ok: true, accepted: true });
     return false;

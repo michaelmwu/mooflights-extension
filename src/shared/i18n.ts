@@ -17,6 +17,12 @@ export const APP_LANGUAGE_CODES = new Set<AppLanguage>(LANGUAGE_OPTIONS.map((lan
 
 const TRANSLATIONS = {
   en: {
+    comparisonDiagnosticsTitle: "Local comparison diagnostics",
+    comparisonDiagnosticsNote:
+      "Off by default. This development setting saves your choice on this device for testing a terminal Google Flights search comparison failure. Diagnostics are never sent, and Global Privacy Control blocks test observations.",
+    comparisonDiagnosticsAllow: "Allow local diagnostics",
+    comparisonDiagnosticsOff: "Turn diagnostics off",
+    comparisonDiagnosticsUnavailable: "Couldn’t load or save your diagnostics choice.",
     historyPromptBenefits: "Get fare-class estimates and better country suggestions when history is available.",
     historyPromptDisclosure: "Shares flight comparisons, confirmed ITA fare classes, and basic usage.",
     historySaveFailed: "Couldn’t save your choice. Please try again.",
@@ -119,6 +125,12 @@ const TRANSLATIONS = {
     historyDetails: "What gets shared",
   },
   es: {
+    comparisonDiagnosticsTitle: "Diagnóstico local de comparaciones",
+    comparisonDiagnosticsNote:
+      "Desactivado de forma predeterminada. Esta opción de desarrollo guarda tu decisión en este dispositivo para probar un fallo definitivo al comparar búsquedas de Google Flights. No se envían datos de diagnóstico y Global Privacy Control bloquea las observaciones de prueba.",
+    comparisonDiagnosticsAllow: "Permitir diagnóstico local",
+    comparisonDiagnosticsOff: "Desactivar el diagnóstico",
+    comparisonDiagnosticsUnavailable: "No se pudo cargar o guardar tu decisión de diagnóstico.",
     historyPromptBenefits:
       "Consulta estimaciones de clase de reserva y mejores sugerencias de países cuando haya datos.",
     historyPromptDisclosure: "Comparte comparaciones de vuelos, clases confirmadas en ITA y datos básicos de uso.",
@@ -224,6 +236,12 @@ const TRANSLATIONS = {
     historyDetails: "Qué se comparte",
   },
   "zh-Hans": {
+    comparisonDiagnosticsTitle: "本地比价诊断",
+    comparisonDiagnosticsNote:
+      "默认关闭。此开发设置仅在此设备保存你的选择，用于测试 Google 航班搜索比价彻底失败的情况。诊断数据不会发送，Global Privacy Control 会阻止生成测试记录。",
+    comparisonDiagnosticsAllow: "允许本地诊断",
+    comparisonDiagnosticsOff: "关闭诊断",
+    comparisonDiagnosticsUnavailable: "无法加载或保存你的诊断选择。",
     historyPromptBenefits: "有历史数据时，可查看舱位代码估算和更好的国家建议。",
     historyPromptDisclosure: "共享航班比价、ITA 确认的舱位代码和基本使用情况。",
     historySaveFailed: "无法保存您的选择，请重试。",
@@ -323,6 +341,12 @@ const TRANSLATIONS = {
     historyDetails: "分享哪些数据",
   },
   "zh-Hant": {
+    comparisonDiagnosticsTitle: "本機比價診斷",
+    comparisonDiagnosticsNote:
+      "預設關閉。這項開發設定只會在此裝置儲存你的選擇，用於測試 Google 航班搜尋比價最終失敗的情況。診斷資料不會傳送，Global Privacy Control 會阻止產生測試紀錄。",
+    comparisonDiagnosticsAllow: "允許本機診斷",
+    comparisonDiagnosticsOff: "關閉診斷",
+    comparisonDiagnosticsUnavailable: "無法載入或儲存你的診斷選擇。",
     historyPromptBenefits: "有歷史資料時，可查看訂位艙等估算和更合適的國家建議。",
     historyPromptDisclosure: "共享航班比價、ITA 確認的訂位艙等和基本使用情況。",
     historySaveFailed: "無法儲存您的選擇，請重試。",
@@ -422,6 +446,12 @@ const TRANSLATIONS = {
     historyDetails: "分享哪些資料",
   },
   ja: {
+    comparisonDiagnosticsTitle: "比較機能のローカル診断",
+    comparisonDiagnosticsNote:
+      "既定ではオフです。この開発用設定は、Google フライトの検索結果の比較が最終的に失敗した場合のテストに使用され、選択はこの端末に保存されます。診断データは送信されず、Global Privacy Control が有効な場合はテスト記録も作成されません。",
+    comparisonDiagnosticsAllow: "ローカル診断を許可",
+    comparisonDiagnosticsOff: "診断をオフにする",
+    comparisonDiagnosticsUnavailable: "診断設定を読み込めないか、保存できませんでした。",
     historyPromptBenefits: "履歴データがあれば、予約クラスの推定や、より役立つ国の候補が表示されます。",
     historyPromptDisclosure: "運賃比較、ITAで確認した予約クラス、基本的な利用状況を共有します。",
     historySaveFailed: "設定を保存できませんでした。もう一度お試しください。",
@@ -522,6 +552,12 @@ const TRANSLATIONS = {
     historyDetails: "共有する情報",
   },
   ko: {
+    comparisonDiagnosticsTitle: "로컬 비교 진단",
+    comparisonDiagnosticsNote:
+      "기본적으로 꺼져 있습니다. 이 개발 설정은 Google 항공편 검색 비교가 최종 실패한 경우를 테스트하기 위한 선택을 이 기기에 저장합니다. 진단 데이터는 전송되지 않으며 Global Privacy Control이 활성화되면 테스트 기록이 생성되지 않습니다.",
+    comparisonDiagnosticsAllow: "로컬 진단 허용",
+    comparisonDiagnosticsOff: "진단 끄기",
+    comparisonDiagnosticsUnavailable: "진단 설정을 불러오거나 저장할 수 없습니다.",
     historyPromptBenefits: "기록이 있으면 예약 클래스 추정과 더 나은 국가 추천을 볼 수 있습니다.",
     historyPromptDisclosure: "항공편 가격 비교, ITA에서 확인한 예약 클래스, 기본 사용 정보를 공유합니다.",
     historySaveFailed: "선택을 저장하지 못했습니다. 다시 시도하세요.",

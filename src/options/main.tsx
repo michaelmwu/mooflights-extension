@@ -31,6 +31,7 @@ import { ALWAYS_SHOWN_PROVIDER_IDS, LOCAL_PROVIDERS, providerConfidence } from "
 import { DEFAULT_SETTINGS, loadSettings, mergeSettings, SETTINGS_KEY, saveSettings } from "../shared/storage";
 import type { AirportFilters, ExtensionSettings } from "../shared/types";
 import { CommunityIcon } from "../ui/CommunityIcon";
+import { ComparisonDiagnosticsControl } from "./ComparisonDiagnosticsControl";
 import "./options.css";
 import "../ui/communityConsent.css";
 
@@ -677,6 +678,8 @@ function Options(): React.ReactElement {
           </details>
         </div>
       </section>
+
+      {__MOOFLIGHTS_DEV_BUILD__ ? <ComparisonDiagnosticsControl t={t} /> : null}
 
       {__MOOFLIGHTS_DEV_BUILD__ ? (
         <DeveloperBackend
