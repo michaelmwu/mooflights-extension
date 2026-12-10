@@ -84,6 +84,18 @@ footer {
   font-size: 12px;
 }
 
+footer .travel-with-moo {
+  width: 100%;
+  color: #475569;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+footer .travel-with-moo::after {
+  content: " ↗";
+  color: #0f766e;
+}
+
 footer .version {
   margin-inline-start: auto;
   color: #64748b;
