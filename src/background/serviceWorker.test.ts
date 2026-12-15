@@ -415,12 +415,12 @@ it.each(["allow", "unconfigured", "local consent", "decline", "withdraw", "page 
       signal: expect.any(AbortSignal),
     });
     const request = fixture.fetch.mock.calls[0]?.[1] as RequestInit;
-    const eventId = expect.stringMatching(/^[a-f0-9]{32}$/);
-    expect(
-      String(request.body)
-        .split("\n")
-        .map((line) => JSON.parse(line)),
-    ).toEqual([
+    const envelope = String(request.body)
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    const eventId = envelope[0]?.event_id;
+    expect(eventId).toMatch(/^[a-f0-9]{32}$/);
+    expect(envelope).toEqual([
       { event_id: eventId },
       { type: "event" },
       {
