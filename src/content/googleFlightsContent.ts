@@ -2860,7 +2860,7 @@ async function compareSearchRows(): Promise<void> {
       baseUrl,
       countries,
       baselineSearchResultCount: baseline.results.length,
-      ...(__MOOFLIGHTS_REMOTE_DIAGNOSTICS__ ? { diagnosticsGpc: globalPrivacyControl() } : {}),
+      diagnosticsGpc: globalPrivacyControl(),
       searchBaseline: baseline,
       requestId,
     })) as { ok?: boolean; error?: string } | undefined;

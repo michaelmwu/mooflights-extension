@@ -55,6 +55,19 @@ The extension retains the local credential while a request is pending, so prepar
 
 Without this opt-in, the extension sends neither flight observations nor usage events. Earlier sharing consent, including `community-v2`, is paused until you accept the current `community-v3` disclosure. The single opt-in also explicitly permits retained, unlinked grouped statistics under `aggregate-v1`; the backend records its first acceptance time and does not roll earlier raw contributions into retained statistics. A future verified sign-in could link contributions to an account only with your agreement; the extension does not send email addresses or claimed account IDs in these payloads.
 
+**Comparison failure reporting** is optional and off by default. If you turn it
+on in Options and grant the requested browser permission, a terminal Google
+Flights search comparison failure can send an empty signal to
+`app.mooflights.com`. Mu Travel LLC uses one fixed error category in its
+private Sentry system to diagnose comparison reliability. The signal contains no
+itinerary, page URL, account identifier, raw error message, or other client
+payload. As with any network request, the receiving infrastructure sees
+connection metadata such as the source IP. The backend creates the Sentry event
+without forwarding inbound request fields. The event is retained for 30 days.
+Turn off error reporting in Options at any time. Global Privacy Control blocks
+reporting when the browser exposes it. This setting is independent of community
+sharing.
+
 The extension does make normal browser requests needed for its current features:
 
 - It runs on ITA Matrix, Google Flights, and Skyscanner pages you visit and may open temporary Google Flights tabs for selected

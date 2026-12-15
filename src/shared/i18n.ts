@@ -19,7 +19,7 @@ const TRANSLATIONS = {
   en: {
     remoteDiagnosticsTitle: "Comparison failure reporting",
     remoteDiagnosticsNote:
-      "Off by default. If a Google Flights search comparison fails, send a fixed error category and outcome to Moo Sentry (sentry.travelwithmoo.com). The report contains no itinerary, page URL, error message, or account data. Global Privacy Control blocks reporting. You can turn it off here at any time.",
+      "Off by default. If a Google Flights search comparison fails, send an empty signal to app.mooflights.com. MooFlights records one fixed error category in its private Sentry system to diagnose failures. The report contains no itinerary, page URL, error message, or account data. Global Privacy Control blocks reporting. You can turn it off here at any time.",
     remoteDiagnosticsAllow: "Allow error reporting",
     comparisonDiagnosticsTitle: "Local comparison diagnostics",
     comparisonDiagnosticsNote:
@@ -131,7 +131,7 @@ const TRANSLATIONS = {
   es: {
     remoteDiagnosticsTitle: "Informes de fallos de comparación",
     remoteDiagnosticsNote:
-      "Desactivados de forma predeterminada. Si falla una comparación de búsquedas de Google Flights, se envían una categoría fija de error y el resultado a Moo Sentry (sentry.travelwithmoo.com). El informe no incluye itinerarios, URL de páginas, mensajes de error ni datos de cuenta. Global Privacy Control bloquea el envío. Puedes desactivarlo aquí en cualquier momento.",
+      "Desactivados de forma predeterminada. Si falla una comparación de búsquedas de Google Flights, se envía una señal vacía a app.mooflights.com. MooFlights registra una categoría fija de error en su sistema privado Sentry para diagnosticar fallos. El informe no incluye itinerarios, URL de páginas, mensajes de error ni datos de cuenta. Global Privacy Control bloquea el envío. Puedes desactivarlo aquí en cualquier momento.",
     remoteDiagnosticsAllow: "Permitir informes de errores",
     comparisonDiagnosticsTitle: "Diagnóstico local de comparaciones",
     comparisonDiagnosticsNote:
@@ -246,7 +246,7 @@ const TRANSLATIONS = {
   "zh-Hans": {
     remoteDiagnosticsTitle: "比价失败报告",
     remoteDiagnosticsNote:
-      "默认关闭。如果 Google 航班搜索比价失败，将向 Moo Sentry（sentry.travelwithmoo.com）发送固定的错误类别和结果。报告不含行程、网页网址、错误消息或账号数据。全局隐私控制会阻止报告。你可随时在此关闭。",
+      "默认关闭。如果 Google 航班搜索比价失败，将向 app.mooflights.com 发送空信号。MooFlights 在其私有 Sentry 系统中记录固定错误类别，以诊断故障。报告不含行程、网页网址、错误消息或账号数据。全局隐私控制会阻止报告。你可随时在此关闭。",
     remoteDiagnosticsAllow: "允许发送错误报告",
     comparisonDiagnosticsTitle: "本地比价诊断",
     comparisonDiagnosticsNote:
@@ -355,7 +355,7 @@ const TRANSLATIONS = {
   "zh-Hant": {
     remoteDiagnosticsTitle: "比價失敗報告",
     remoteDiagnosticsNote:
-      "預設關閉。如果 Google 航班搜尋比價失敗，將向 Moo Sentry（sentry.travelwithmoo.com）傳送固定的錯誤類別和結果。報告不含行程、網頁網址、錯誤訊息或帳戶資料。全球隱私控制會封鎖報告。你可隨時在此關閉。",
+      "預設關閉。如果 Google 航班搜尋比價失敗，將向 app.mooflights.com 傳送空白訊號。MooFlights 在其私人 Sentry 系統中記錄固定錯誤類別，以診斷故障。報告不含行程、網頁網址、錯誤訊息或帳戶資料。全球隱私控制會封鎖報告。你可隨時在此關閉。",
     remoteDiagnosticsAllow: "允許傳送錯誤報告",
     comparisonDiagnosticsTitle: "本機比價診斷",
     comparisonDiagnosticsNote:
@@ -464,7 +464,7 @@ const TRANSLATIONS = {
   ja: {
     remoteDiagnosticsTitle: "比較エラーの報告",
     remoteDiagnosticsNote:
-      "初期設定ではオフです。Google フライトの検索結果の比較に失敗した場合、固定のエラー分類と結果を Moo Sentry（sentry.travelwithmoo.com）に送信します。旅程、ページの URL、エラーメッセージ、アカウント情報は含まれません。Global Privacy Control が有効な場合は送信しません。ここでいつでもオフにできます。",
+      "初期設定ではオフです。Google フライトの検索結果の比較に失敗した場合、app.mooflights.com にデータを含まない通知を送信します。MooFlights は障害の診断のため、非公開の Sentry に固定のエラー分類を記録します。旅程、ページの URL、エラーメッセージ、アカウント情報は含まれません。Global Privacy Control が有効な場合は送信しません。ここでいつでもオフにできます。",
     remoteDiagnosticsAllow: "エラー報告を許可する",
     comparisonDiagnosticsTitle: "比較機能のローカル診断",
     comparisonDiagnosticsNote:
@@ -574,7 +574,7 @@ const TRANSLATIONS = {
   ko: {
     remoteDiagnosticsTitle: "비교 오류 보고",
     remoteDiagnosticsNote:
-      "기본적으로 꺼져 있습니다. Google 항공편 검색 비교에 실패하면 고정된 오류 분류와 결과를 Moo Sentry(sentry.travelwithmoo.com)로 보냅니다. 여행 일정, 페이지 URL, 오류 메시지, 계정 정보는 포함하지 않습니다. Global Privacy Control이 활성화되어 있으면 보내지 않습니다. 여기서 언제든지 끌 수 있습니다.",
+      "기본적으로 꺼져 있습니다. Google 항공편 검색 비교에 실패하면 app.mooflights.com으로 데이터가 없는 신호를 보냅니다. MooFlights는 오류를 진단하기 위해 비공개 Sentry에 고정된 오류 분류를 기록합니다. 여행 일정, 페이지 URL, 오류 메시지, 계정 정보는 포함하지 않습니다. Global Privacy Control이 활성화되어 있으면 보내지 않습니다. 여기서 언제든지 끌 수 있습니다.",
     remoteDiagnosticsAllow: "오류 보고 허용",
     comparisonDiagnosticsTitle: "로컬 비교 진단",
     comparisonDiagnosticsNote:

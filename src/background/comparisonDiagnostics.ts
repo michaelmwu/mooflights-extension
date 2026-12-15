@@ -1,3 +1,7 @@
+import {
+  COMPARISON_FAILURE_ENDPOINT,
+  hasComparisonDiagnosticsPermission,
+} from "../shared/comparisonDiagnosticsPermissions";
 import { COMPARISON_DIAGNOSTICS_KEY, loadComparisonDiagnosticsChoice } from "../shared/comparisonDiagnosticsSettings";
 import { globalPrivacyControl } from "../shared/privacy";
 
@@ -36,6 +40,8 @@ export function createComparisonFailureReporter(sink?: (record: ComparisonFailur
     try {
       const allowed = await loadComparisonDiagnosticsChoice(remote);
       if (allowed !== true || revision !== currentRevision || globalPrivacyControl()) return;
+      if (remote && !(await hasComparisonDiagnosticsPermission())) return;
+      if (revision !== currentRevision || globalPrivacyControl()) return;
       sink({
         class: "search_comparison_failed",
         surface: "google-flights-search",
@@ -46,4 +52,15 @@ export function createComparisonFailureReporter(sink?: (record: ComparisonFailur
       // A preference read or sink failure must not affect the comparison.
     }
   };
+}
+
+export function postComparisonFailure(): void {
+  void fetch(COMPARISON_FAILURE_ENDPOINT, {
+    method: "POST",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => undefined);
 }

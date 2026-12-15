@@ -22,9 +22,30 @@ const providedCrxKeyPath = crxKeyPathEnv() ? resolve(crxKeyPathEnv()) : "";
 const dist = distPath();
 
 const manifest = JSON.parse(await readFile(resolve(dist, "manifest.json"), "utf8"));
-const sentryHost = "https://sentry.travelwithmoo.com/*";
-if (manifest.host_permissions?.includes(sentryHost) || manifest.permissions?.includes(sentryHost)) {
-  throw new Error("Build a production extension before packaging. Moo Sentry diagnostics are under review.");
+const hostPermissions = [...(manifest.host_permissions || []), ...(manifest.permissions || [])];
+const optionalPermissions = [...(manifest.optional_host_permissions || []), ...(manifest.optional_permissions || [])];
+const dataPermissions = manifest.browser_specific_settings?.gecko?.data_collection_permissions;
+const diagnosticsHost = "https://app.mooflights.com/*";
+const background = await readFile(resolve(dist, "background/serviceWorker.js"), "utf8");
+if (
+  manifest.manifest_version !== (browser === "firefox" ? 2 : 3) ||
+  [...hostPermissions, ...optionalPermissions].some((permission) =>
+    /sentry\.travelwithmoo\.com|^http:\/\/(localhost|127\.0\.0\.1)\/|^(?:https?|\*):\/\/\*\/|^<all_urls>$/.test(
+      permission,
+    ),
+  ) ||
+  hostPermissions.includes(diagnosticsHost) ||
+  !optionalPermissions.includes(diagnosticsHost) ||
+  background.includes("sentry.travelwithmoo.com") ||
+  !background.includes("https://app.mooflights.com/api/extension/v1/diagnostics/comparison-failure") ||
+  (browser === "firefox" &&
+    (dataPermissions?.required?.length !== 1 ||
+      dataPermissions.required[0] !== "none" ||
+      !dataPermissions.optional?.includes("technicalAndInteraction")))
+) {
+  throw new Error(
+    "Package a production build with first-party opt-in diagnostics and no development or direct Sentry access.",
+  );
 }
 
 await mkdir(artifacts, { recursive: true });

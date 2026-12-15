@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { supportsNativeDataConsent } from "../shared/communityPermissions";
+import { comparisonDiagnosticsPermissions } from "../shared/comparisonDiagnosticsPermissions";
 import {
   COMPARISON_DIAGNOSTICS_KEY,
   comparisonDiagnosticsChoice,
@@ -17,6 +19,14 @@ export function ComparisonDiagnosticsControl({
   const [choice, setChoice] = useState<boolean>();
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [nativeDataConsent, setNativeDataConsent] = useState<boolean>();
+
+  useEffect(() => {
+    if (remote)
+      void supportsNativeDataConsent()
+        .then(setNativeDataConsent)
+        .catch(() => setFailed(true));
+  }, [remote]);
 
   useEffect(() => {
     let active = true;
@@ -47,6 +57,13 @@ export function ComparisonDiagnosticsControl({
     setBusy(true);
     setFailed(false);
     try {
+      if (enabled && remote) {
+        if (nativeDataConsent === undefined) return;
+        if (!(await chrome.permissions.request(comparisonDiagnosticsPermissions(nativeDataConsent)))) {
+          setFailed(true);
+          return;
+        }
+      }
       await saveComparisonDiagnosticsChoice(enabled, remote);
       setChoice(enabled);
     } catch {
@@ -56,11 +73,33 @@ export function ComparisonDiagnosticsControl({
     }
   }
 
+  if (remote) {
+    return (
+      <div className="community-diagnostics">
+        <h3>{t("remoteDiagnosticsTitle")}</h3>
+        <p className="community-description" id="remote-diagnostics-note">
+          {t("remoteDiagnosticsNote")}
+        </p>
+        <label className="community-toggle">
+          <span>{t("remoteDiagnosticsAllow")}</span>
+          <input
+            type="checkbox"
+            aria-describedby="remote-diagnostics-note"
+            checked={choice === true}
+            disabled={busy || (nativeDataConsent === undefined && choice !== true)}
+            onChange={(event) => void save(event.currentTarget.checked)}
+          />
+        </label>
+        {failed ? <p role="status">{t("comparisonDiagnosticsUnavailable")}</p> : null}
+      </div>
+    );
+  }
+
   return (
     <section>
-      <h2 id="comparison-diagnostics-title">{t(remote ? "remoteDiagnosticsTitle" : "comparisonDiagnosticsTitle")}</h2>
+      <h2 id="comparison-diagnostics-title">{t("comparisonDiagnosticsTitle")}</h2>
       <p className="note" id="comparison-diagnostics-note">
-        {t(remote ? "remoteDiagnosticsNote" : "comparisonDiagnosticsNote")}
+        {t("comparisonDiagnosticsNote")}
       </p>
       <fieldset aria-labelledby="comparison-diagnostics-title" aria-describedby="comparison-diagnostics-note">
         <label className="check">
@@ -71,7 +110,7 @@ export function ComparisonDiagnosticsControl({
             disabled={busy}
             onChange={() => void save(true)}
           />
-          {t(remote ? "remoteDiagnosticsAllow" : "comparisonDiagnosticsAllow")}
+          {t("comparisonDiagnosticsAllow")}
         </label>
         <label className="check">
           <input

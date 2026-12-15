@@ -1,7 +1,7 @@
 export const COMPARISON_DIAGNOSTICS_KEY = "mooFlightsComparisonDiagnostics";
 const LOCAL_CONSENT_VERSION = "local-comparison-diagnostics-v1";
 
-const REMOTE_CONSENT_VERSION = "remote-comparison-diagnostics-v1";
+const REMOTE_CONSENT_VERSION = "remote-comparison-diagnostics-v2";
 
 export function comparisonDiagnosticsChoice(value: unknown, remote = false): boolean | undefined {
   if (value === (remote ? REMOTE_CONSENT_VERSION : LOCAL_CONSENT_VERSION)) return true;

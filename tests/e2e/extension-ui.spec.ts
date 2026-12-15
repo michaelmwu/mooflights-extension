@@ -137,13 +137,17 @@ test("keeps community history off by default and validates the API URL before co
   await expect(page.getByRole("link", { name: "Email deletion request" })).toHaveCount(0);
 });
 
-test("uses one benefit-led consent control for flight contributions and feature usage", async ({
+test("keeps comparison error reporting independent of flight contributions and feature usage", async ({
   openExtensionPage,
   extensionServiceWorker,
 }) => {
   const page = await openExtensionPage("options/index.html");
   const section = page.getByRole("region", { name: "Community insights" });
-  await expect(section.getByRole("checkbox")).toHaveCount(1);
+  const sharing = section.getByRole("checkbox", { name: "Help improve MooFlights" });
+  const diagnostics = section.getByRole("checkbox", { name: "Allow error reporting" });
+  await expect(sharing).toHaveCount(1);
+  await expect(diagnostics).toHaveCount(1);
+  await expect(diagnostics).not.toBeChecked();
   await expect(
     section.getByText(
       "Share flight comparisons and basic feature usage to improve country recommendations and mileage estimates.",
@@ -154,7 +158,7 @@ test("uses one benefit-led consent control for flight contributions and feature 
     "Grouped statistics without an installation link may remain after deletion.",
   );
   await section.screenshot({ path: ".context/qa/community-options.png" });
-  const toggleBox = await section.getByRole("checkbox").boundingBox();
+  const toggleBox = await sharing.boundingBox();
   expect(toggleBox?.width).toBe(38);
   expect(toggleBox?.height).toBe(22);
   await page.setViewportSize({ width: 360, height: 700 });
@@ -163,8 +167,16 @@ test("uses one benefit-led consent control for flight contributions and feature 
   await page.evaluate(() => {
     chrome.permissions.request = async () => true;
   });
-  await section.getByRole("checkbox", { name: "Help improve MooFlights" }).click();
-  await expect(section.getByRole("checkbox")).toBeChecked();
+  await diagnostics.click();
+  await expect(diagnostics).toBeChecked();
+  await expect(sharing).not.toBeChecked();
+  await page.reload();
+  await expect(diagnostics).toBeChecked();
+  await page.evaluate(() => {
+    chrome.permissions.request = async () => true;
+  });
+  await sharing.click();
+  await expect(sharing).toBeChecked();
   const settings = await extensionServiceWorker.evaluate(
     async () => (await chrome.storage.local.get("muTravelSettings")).muTravelSettings,
   );
@@ -173,8 +185,11 @@ test("uses one benefit-led consent control for flight contributions and feature 
     consentVersion: "community-v3",
     baseUrl: "https://app.mooflights.com",
   });
-  await section.getByRole("checkbox").click();
-  await expect(section.getByRole("checkbox")).not.toBeChecked();
+  await sharing.click();
+  await expect(sharing).not.toBeChecked();
+  await expect(diagnostics).toBeChecked();
+  await diagnostics.click();
+  await expect(diagnostics).not.toBeChecked();
 });
 
 test("accepts explicit localhost ports for development API permissions", async ({ extensionServiceWorker }) => {
