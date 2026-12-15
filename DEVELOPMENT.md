@@ -229,3 +229,10 @@ in-product disclosure, privacy policy, Chrome Web Store dashboard disclosures
 and Firefox data collection declarations against the actual payload, purpose,
 recipient and retention. See the [Chrome Web Store disclosure requirements](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)
 and [User Data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
+
+Review the store consent interface with a production-mode unpacked preview using
+`node scripts/build.mjs --sentry-store-preview`. Supply the ingest configuration
+through the approved environment interface and use an isolated browser profile.
+The preview places comparison failure reporting alongside community sharing in
+Options. Each choice is independent and reporting starts off. Standard store
+builds ignore the ingest configuration, and packaging rejects the preview.

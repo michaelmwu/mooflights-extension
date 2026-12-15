@@ -56,11 +56,33 @@ export function ComparisonDiagnosticsControl({
     }
   }
 
+  if (remote) {
+    return (
+      <div className="community-diagnostics">
+        <h3>{t("remoteDiagnosticsTitle")}</h3>
+        <p className="community-description" id="remote-diagnostics-note">
+          {t("remoteDiagnosticsNote")}
+        </p>
+        <label className="community-toggle">
+          <span>{t("remoteDiagnosticsAllow")}</span>
+          <input
+            type="checkbox"
+            aria-describedby="remote-diagnostics-note"
+            checked={choice === true}
+            disabled={busy}
+            onChange={(event) => void save(event.currentTarget.checked)}
+          />
+        </label>
+        {failed ? <p role="status">{t("comparisonDiagnosticsUnavailable")}</p> : null}
+      </div>
+    );
+  }
+
   return (
     <section>
-      <h2 id="comparison-diagnostics-title">{t(remote ? "remoteDiagnosticsTitle" : "comparisonDiagnosticsTitle")}</h2>
+      <h2 id="comparison-diagnostics-title">{t("comparisonDiagnosticsTitle")}</h2>
       <p className="note" id="comparison-diagnostics-note">
-        {t(remote ? "remoteDiagnosticsNote" : "comparisonDiagnosticsNote")}
+        {t("comparisonDiagnosticsNote")}
       </p>
       <fieldset aria-labelledby="comparison-diagnostics-title" aria-describedby="comparison-diagnostics-note">
         <label className="check">
@@ -71,7 +93,7 @@ export function ComparisonDiagnosticsControl({
             disabled={busy}
             onChange={() => void save(true)}
           />
-          {t(remote ? "remoteDiagnosticsAllow" : "comparisonDiagnosticsAllow")}
+          {t("comparisonDiagnosticsAllow")}
         </label>
         <label className="check">
           <input

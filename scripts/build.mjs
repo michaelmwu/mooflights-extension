@@ -15,7 +15,14 @@ const dist = await distPath();
 const devBuild = watch || process.argv.includes("--dev") || process.env.MOOFLIGHTS_DEV_BUILD === "1";
 
 const sentryOrigin = "https://sentry.travelwithmoo.com";
-const sentry = process.argv.includes("--dev") ? comparisonSentryConfig(process.env.MOOFLIGHTS_PUBLIC_SENTRY_DSN) : null;
+const sentryPreview = process.argv.includes("--sentry-store-preview");
+const sentry =
+  process.argv.includes("--dev") || sentryPreview
+    ? comparisonSentryConfig(process.env.MOOFLIGHTS_PUBLIC_SENTRY_DSN)
+    : null;
+if (sentryPreview && (devBuild || stableDist || !sentry)) {
+  throw new Error("The Sentry store preview needs a configured public project and an isolated production build.");
+}
 
 function comparisonSentryConfig(value) {
   if (!value) return null;

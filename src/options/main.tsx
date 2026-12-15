@@ -310,6 +310,7 @@ function Options(): React.ReactElement {
           />
         </label>
         <p className="community-optional">{t("historyOptional")}</p>
+        {__MOOFLIGHTS_REMOTE_DIAGNOSTICS__ && <ComparisonDiagnosticsControl t={t} remote />}
         <div className="community-footer">
           <a
             href="https://github.com/michaelmwu/mooflights-extension/blob/main/PRIVACY.md"
@@ -686,9 +687,7 @@ function Options(): React.ReactElement {
         </div>
       </section>
 
-      {__MOOFLIGHTS_DEV_BUILD__ ? (
-        <ComparisonDiagnosticsControl t={t} remote={__MOOFLIGHTS_REMOTE_DIAGNOSTICS__} />
-      ) : null}
+      {__MOOFLIGHTS_DEV_BUILD__ && !__MOOFLIGHTS_REMOTE_DIAGNOSTICS__ && <ComparisonDiagnosticsControl t={t} />}
 
       {__MOOFLIGHTS_DEV_BUILD__ ? (
         <DeveloperBackend
