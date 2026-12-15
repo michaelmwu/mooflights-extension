@@ -5,6 +5,7 @@ import { COMPARISON_TABS_KEY, workerTabUrls } from "./comparisonTabs";
 
 const diagnostics = vi.hoisted(() => ({
   injectSink: true,
+  useTransport: false,
   sink: vi.fn<(record: ComparisonFailureObservation) => void>(),
 }));
 
@@ -12,8 +13,10 @@ vi.mock(import("./comparisonDiagnostics"), async (importOriginal) => {
   const actual = await importOriginal();
   return {
     ...actual,
-    createComparisonFailureReporter: () =>
-      actual.createComparisonFailureReporter(diagnostics.injectSink ? diagnostics.sink : undefined),
+    createComparisonFailureReporter: (sink, remote) =>
+      diagnostics.useTransport
+        ? actual.createComparisonFailureReporter(sink, remote)
+        : actual.createComparisonFailureReporter(diagnostics.injectSink ? diagnostics.sink : undefined),
   };
 });
 
@@ -72,6 +75,7 @@ beforeEach(() => {
   removed = event();
   changes = event();
   diagnostics.injectSink = true;
+  diagnostics.useTransport = false;
   diagnostics.sink.mockClear();
   local = {};
   session = {};
@@ -217,11 +221,13 @@ const expectedObservation = {
   outcome: "terminal_failure",
 };
 
-function setupSearchFixture(options: { terminal?: boolean; retry?: boolean; empty?: boolean; url?: string } = {}) {
+function setupSearchFixture(
+  options: { terminal?: boolean; retry?: boolean; empty?: boolean; url?: string; pageGpc?: boolean } = {},
+) {
   const url = options.url ?? searchUrl;
   tabs.set(1, { id: 1, url });
   loaded = true;
-  const fetch = vi.fn(() => {
+  const fetch = vi.fn<typeof globalThis.fetch>(() => {
     throw new Error("Offline fixture blocked a fetch");
   });
   vi.stubGlobal("fetch", fetch);
@@ -253,6 +259,7 @@ function setupSearchFixture(options: { terminal?: boolean; retry?: boolean; empt
       const request = send({
         command: "compareGoogleFlightsSearchCountries",
         requestId: "fixture-request",
+        diagnosticsGpc: options.pageGpc ?? false,
         countries: ["CA"],
         baselineSearchResultCount: options.empty ? 0 : 1,
         searchBaseline: { results: [{ summaryText: "synthetic itinerary" }] },
@@ -363,3 +370,67 @@ it.each(["revoke", "GPC"] as const)("rechecks %s while a terminal failure is awa
   expect(diagnostics.sink).not.toHaveBeenCalled();
   expect(fixture.fetch).not.toHaveBeenCalled();
 });
+
+it.each(["allow", "unconfigured", "local consent", "decline", "withdraw", "page GPC", "worker GPC"] as const)(
+  "gates the Sentry transport for a synthetic failure with %s",
+  async (scenario) => {
+    diagnostics.useTransport = true;
+    const fixture = setupSearchFixture({ terminal: true, pageGpc: scenario === "page GPC" });
+    fixture.fetch.mockResolvedValue(new Response());
+    const endpoint = "https://sentry.travelwithmoo.com/api/123/envelope/";
+    vi.stubGlobal(
+      "__MOOFLIGHTS_COMPARISON_SENTRY__",
+      scenario === "unconfigured" ? null : { endpoint, publicKey: "synthetic-key" },
+    );
+    vi.stubGlobal("navigator", { globalPrivacyControl: scenario === "worker GPC" });
+    await saveComparisonDiagnosticsChoice(scenario !== "decline", scenario !== "local consent");
+
+    await import("./serviceWorker");
+    fixture.start();
+    if (scenario === "withdraw") await saveComparisonDiagnosticsChoice(false, true);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(fixture.completions()).toEqual([
+      {
+        command: "googleFlightsSearchComparisonComplete",
+        requestId: "fixture-request",
+        ok: false,
+        error: fixtureError,
+      },
+    ]);
+    if (scenario !== "allow") {
+      expect(fixture.fetch).not.toHaveBeenCalled();
+      return;
+    }
+
+    expect(fixture.fetch).toHaveBeenCalledExactlyOnceWith(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-sentry-envelope",
+        "X-Sentry-Auth": "Sentry sentry_version=7, sentry_key=synthetic-key",
+      },
+      body: expect.any(String),
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      redirect: "error",
+      signal: expect.any(AbortSignal),
+    });
+    const request = fixture.fetch.mock.calls[0]?.[1] as RequestInit;
+    const eventId = expect.stringMatching(/^[a-f0-9]{32}$/);
+    expect(
+      String(request.body)
+        .split("\n")
+        .map((line) => JSON.parse(line)),
+    ).toEqual([
+      { event_id: eventId },
+      { type: "event" },
+      {
+        event_id: eventId,
+        platform: "javascript",
+        level: "error",
+        environment: "test",
+        exception: { values: [{ type: "search_comparison_failed" }] },
+        tags: { surface: "google-flights-search", outcome: "terminal_failure" },
+      },
+    ]);
+  },
+);

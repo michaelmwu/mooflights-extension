@@ -206,3 +206,26 @@ expectation if you add it to Conductor.
 - Popup and options pages are static HTML files plus bundled React entrypoints.
 - Static data that must work offline belongs in `src/shared/data/`.
 - Backend debugging still goes through HTTP API endpoints. Do not put `POSTGRES_URL` or direct database credentials into extension settings.
+
+### Moo Sentry comparison diagnostics
+
+Store builds ignore `MOOFLIGHTS_PUBLIC_SENTRY_DSN` and ship without the Sentry
+host permission. For an isolated development build, obtain the public ingest-only
+configuration for `mooflights-extension` through the approved environment
+interface and run `bun run build:dev`. With the variable unset, the existing local
+diagnostics preference remains available and sends nothing. This extension has
+no server runtime and does not consume `SENTRY_DSN`.
+
+In the configured build, open Options and choose **Allow error reporting**.
+Consent to local testing or community sharing does not enable reporting. Only a
+terminal Google Flights search comparison failure can send a fixed error class,
+surface, environment and outcome with a random event ID. **Turn diagnostics off**
+stops future reports. Global Privacy Control blocks reporting when exposed by
+the browser on the originating page or in the extension background.
+
+Before using live ingest, confirm that Sentry, its ingress and access logs
+do not retain source IP or GeoIP data. Before enabling a store build, review the
+in-product disclosure, privacy policy, Chrome Web Store dashboard disclosures
+and Firefox data collection declarations against the actual payload, purpose,
+recipient and retention. See the [Chrome Web Store disclosure requirements](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)
+and [User Data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).

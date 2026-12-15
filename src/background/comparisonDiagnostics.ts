@@ -23,8 +23,7 @@ export function isGoogleFlightsSearchSource(value: string | undefined): boolean 
   }
 }
 
-export function createComparisonFailureReporter(sink?: (record: ComparisonFailureObservation) => void) {
-  // The extension installs no sink. Only the offline regression supplies one.
+export function createComparisonFailureReporter(sink?: (record: ComparisonFailureObservation) => void, remote = false) {
   if (!sink) return undefined;
 
   let revision = 0;
@@ -35,7 +34,7 @@ export function createComparisonFailureReporter(sink?: (record: ComparisonFailur
   return async () => {
     const currentRevision = revision;
     try {
-      const allowed = await loadComparisonDiagnosticsChoice();
+      const allowed = await loadComparisonDiagnosticsChoice(remote);
       if (allowed !== true || revision !== currentRevision || globalPrivacyControl()) return;
       sink({
         class: "search_comparison_failed",
