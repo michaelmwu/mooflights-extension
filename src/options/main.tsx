@@ -686,7 +686,9 @@ function Options(): React.ReactElement {
         </div>
       </section>
 
-      {__MOOFLIGHTS_DEV_BUILD__ ? <ComparisonDiagnosticsControl t={t} /> : null}
+      {__MOOFLIGHTS_DEV_BUILD__ ? (
+        <ComparisonDiagnosticsControl t={t} remote={__MOOFLIGHTS_REMOTE_DIAGNOSTICS__} />
+      ) : null}
 
       {__MOOFLIGHTS_DEV_BUILD__ ? (
         <DeveloperBackend

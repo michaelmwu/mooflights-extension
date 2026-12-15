@@ -17,6 +17,10 @@ export const APP_LANGUAGE_CODES = new Set<AppLanguage>(LANGUAGE_OPTIONS.map((lan
 
 const TRANSLATIONS = {
   en: {
+    remoteDiagnosticsTitle: "Comparison failure reporting",
+    remoteDiagnosticsNote:
+      "Off by default. If a Google Flights search comparison fails, send a fixed error category and outcome to Moo Sentry (sentry.travelwithmoo.com). The report contains no itinerary, page URL, error message, or account data. Global Privacy Control blocks reporting. You can turn it off here at any time.",
+    remoteDiagnosticsAllow: "Allow error reporting",
     comparisonDiagnosticsTitle: "Local comparison diagnostics",
     comparisonDiagnosticsNote:
       "Off by default. This development setting saves your choice on this device for testing a terminal Google Flights search comparison failure. Diagnostics are never sent, and Global Privacy Control blocks test observations.",
@@ -125,6 +129,10 @@ const TRANSLATIONS = {
     historyDetails: "What gets shared",
   },
   es: {
+    remoteDiagnosticsTitle: "Informes de fallos de comparación",
+    remoteDiagnosticsNote:
+      "Desactivados de forma predeterminada. Si falla una comparación de búsquedas de Google Flights, se envían una categoría fija de error y el resultado a Moo Sentry (sentry.travelwithmoo.com). El informe no incluye itinerarios, URL de páginas, mensajes de error ni datos de cuenta. Global Privacy Control bloquea el envío. Puedes desactivarlo aquí en cualquier momento.",
+    remoteDiagnosticsAllow: "Permitir informes de errores",
     comparisonDiagnosticsTitle: "Diagnóstico local de comparaciones",
     comparisonDiagnosticsNote:
       "Desactivado de forma predeterminada. Esta opción de desarrollo guarda tu decisión en este dispositivo para probar un fallo definitivo al comparar búsquedas de Google Flights. No se envían datos de diagnóstico y Global Privacy Control bloquea las observaciones de prueba.",
@@ -236,6 +244,10 @@ const TRANSLATIONS = {
     historyDetails: "Qué se comparte",
   },
   "zh-Hans": {
+    remoteDiagnosticsTitle: "比价失败报告",
+    remoteDiagnosticsNote:
+      "默认关闭。如果 Google 航班搜索比价失败，将向 Moo Sentry（sentry.travelwithmoo.com）发送固定的错误类别和结果。报告不含行程、网页网址、错误消息或账号数据。全局隐私控制会阻止报告。你可随时在此关闭。",
+    remoteDiagnosticsAllow: "允许发送错误报告",
     comparisonDiagnosticsTitle: "本地比价诊断",
     comparisonDiagnosticsNote:
       "默认关闭。此开发设置仅在此设备保存你的选择，用于测试 Google 航班搜索比价彻底失败的情况。诊断数据不会发送，Global Privacy Control 会阻止生成测试记录。",
@@ -341,6 +353,10 @@ const TRANSLATIONS = {
     historyDetails: "分享哪些数据",
   },
   "zh-Hant": {
+    remoteDiagnosticsTitle: "比價失敗報告",
+    remoteDiagnosticsNote:
+      "預設關閉。如果 Google 航班搜尋比價失敗，將向 Moo Sentry（sentry.travelwithmoo.com）傳送固定的錯誤類別和結果。報告不含行程、網頁網址、錯誤訊息或帳戶資料。全球隱私控制會封鎖報告。你可隨時在此關閉。",
+    remoteDiagnosticsAllow: "允許傳送錯誤報告",
     comparisonDiagnosticsTitle: "本機比價診斷",
     comparisonDiagnosticsNote:
       "預設關閉。這項開發設定只會在此裝置儲存你的選擇，用於測試 Google 航班搜尋比價最終失敗的情況。診斷資料不會傳送，Global Privacy Control 會阻止產生測試紀錄。",
@@ -446,6 +462,10 @@ const TRANSLATIONS = {
     historyDetails: "分享哪些資料",
   },
   ja: {
+    remoteDiagnosticsTitle: "比較エラーの報告",
+    remoteDiagnosticsNote:
+      "初期設定ではオフです。Google フライトの検索結果の比較に失敗した場合、固定のエラー分類と結果を Moo Sentry（sentry.travelwithmoo.com）に送信します。旅程、ページの URL、エラーメッセージ、アカウント情報は含まれません。Global Privacy Control が有効な場合は送信しません。ここでいつでもオフにできます。",
+    remoteDiagnosticsAllow: "エラー報告を許可する",
     comparisonDiagnosticsTitle: "比較機能のローカル診断",
     comparisonDiagnosticsNote:
       "既定ではオフです。この開発用設定は、Google フライトの検索結果の比較が最終的に失敗した場合のテストに使用され、選択はこの端末に保存されます。診断データは送信されず、Global Privacy Control が有効な場合はテスト記録も作成されません。",
@@ -552,6 +572,10 @@ const TRANSLATIONS = {
     historyDetails: "共有する情報",
   },
   ko: {
+    remoteDiagnosticsTitle: "비교 오류 보고",
+    remoteDiagnosticsNote:
+      "기본적으로 꺼져 있습니다. Google 항공편 검색 비교에 실패하면 고정된 오류 분류와 결과를 Moo Sentry(sentry.travelwithmoo.com)로 보냅니다. 여행 일정, 페이지 URL, 오류 메시지, 계정 정보는 포함하지 않습니다. Global Privacy Control이 활성화되어 있으면 보내지 않습니다. 여기서 언제든지 끌 수 있습니다.",
+    remoteDiagnosticsAllow: "오류 보고 허용",
     comparisonDiagnosticsTitle: "로컬 비교 진단",
     comparisonDiagnosticsNote:
       "기본적으로 꺼져 있습니다. 이 개발 설정은 Google 항공편 검색 비교가 최종 실패한 경우를 테스트하기 위한 선택을 이 기기에 저장합니다. 진단 데이터는 전송되지 않으며 Global Privacy Control이 활성화되면 테스트 기록이 생성되지 않습니다.",

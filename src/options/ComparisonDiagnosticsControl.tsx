@@ -7,7 +7,13 @@ import {
 } from "../shared/comparisonDiagnosticsSettings";
 import type { TranslationKey } from "../shared/i18n";
 
-export function ComparisonDiagnosticsControl({ t }: { t: (key: TranslationKey) => string }) {
+export function ComparisonDiagnosticsControl({
+  t,
+  remote = false,
+}: {
+  t: (key: TranslationKey) => string;
+  remote?: boolean;
+}) {
   const [choice, setChoice] = useState<boolean>();
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -18,10 +24,10 @@ export function ComparisonDiagnosticsControl({ t }: { t: (key: TranslationKey) =
     function sync(changes: Record<string, chrome.storage.StorageChange>, area: string) {
       if (area !== "local" || !(COMPARISON_DIAGNOSTICS_KEY in changes)) return;
       changed = true;
-      setChoice(comparisonDiagnosticsChoice(changes[COMPARISON_DIAGNOSTICS_KEY].newValue));
+      setChoice(comparisonDiagnosticsChoice(changes[COMPARISON_DIAGNOSTICS_KEY].newValue, remote));
     }
     chrome.storage.onChanged.addListener(sync);
-    void loadComparisonDiagnosticsChoice()
+    void loadComparisonDiagnosticsChoice(remote)
       .then((stored) => {
         if (active && !changed) setChoice(stored);
       })
@@ -35,13 +41,13 @@ export function ComparisonDiagnosticsControl({ t }: { t: (key: TranslationKey) =
       active = false;
       chrome.storage.onChanged.removeListener(sync);
     };
-  }, []);
+  }, [remote]);
 
   async function save(enabled: boolean) {
     setBusy(true);
     setFailed(false);
     try {
-      await saveComparisonDiagnosticsChoice(enabled);
+      await saveComparisonDiagnosticsChoice(enabled, remote);
       setChoice(enabled);
     } catch {
       setFailed(true);
@@ -52,9 +58,9 @@ export function ComparisonDiagnosticsControl({ t }: { t: (key: TranslationKey) =
 
   return (
     <section>
-      <h2 id="comparison-diagnostics-title">{t("comparisonDiagnosticsTitle")}</h2>
+      <h2 id="comparison-diagnostics-title">{t(remote ? "remoteDiagnosticsTitle" : "comparisonDiagnosticsTitle")}</h2>
       <p className="note" id="comparison-diagnostics-note">
-        {t("comparisonDiagnosticsNote")}
+        {t(remote ? "remoteDiagnosticsNote" : "comparisonDiagnosticsNote")}
       </p>
       <fieldset aria-labelledby="comparison-diagnostics-title" aria-describedby="comparison-diagnostics-note">
         <label className="check">
@@ -65,7 +71,7 @@ export function ComparisonDiagnosticsControl({ t }: { t: (key: TranslationKey) =
             disabled={busy}
             onChange={() => void save(true)}
           />
-          {t("comparisonDiagnosticsAllow")}
+          {t(remote ? "remoteDiagnosticsAllow" : "comparisonDiagnosticsAllow")}
         </label>
         <label className="check">
           <input

@@ -21,6 +21,12 @@ const generatedPemPath = resolve(packageRoot, "dist.pem");
 const providedCrxKeyPath = crxKeyPathEnv() ? resolve(crxKeyPathEnv()) : "";
 const dist = distPath();
 
+const manifest = JSON.parse(await readFile(resolve(dist, "manifest.json"), "utf8"));
+const sentryHost = "https://sentry.travelwithmoo.com/*";
+if (manifest.host_permissions?.includes(sentryHost) || manifest.permissions?.includes(sentryHost)) {
+  throw new Error("Build a production extension before packaging. Moo Sentry diagnostics are under review.");
+}
+
 await mkdir(artifacts, { recursive: true });
 await removeExistingPackageArtifacts();
 await rm(generatedCrxPath, { force: true });

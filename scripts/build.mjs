@@ -14,6 +14,33 @@ const stableDist = process.argv.includes("--stable-dist") || process.env.MOOFLIG
 const dist = await distPath();
 const devBuild = watch || process.argv.includes("--dev") || process.env.MOOFLIGHTS_DEV_BUILD === "1";
 
+const sentryOrigin = "https://sentry.travelwithmoo.com";
+const sentry = process.argv.includes("--dev") ? comparisonSentryConfig(process.env.MOOFLIGHTS_PUBLIC_SENTRY_DSN) : null;
+
+function comparisonSentryConfig(value) {
+  if (!value) return null;
+  let dsn;
+  try {
+    dsn = new URL(value);
+  } catch {
+    throw new Error("Invalid MOOFLIGHTS_PUBLIC_SENTRY_DSN.");
+  }
+  if (
+    dsn.origin !== sentryOrigin ||
+    dsn.password ||
+    dsn.search ||
+    dsn.hash ||
+    !/^[a-f0-9]{32}$/i.test(dsn.username) ||
+    !/^\/[0-9]+\/?$/.test(dsn.pathname)
+  ) {
+    throw new Error("Invalid MOOFLIGHTS_PUBLIC_SENTRY_DSN.");
+  }
+  return {
+    endpoint: `${sentryOrigin}/api/${dsn.pathname.split("/")[1]}/envelope/`,
+    publicKey: dsn.username,
+  };
+}
+
 const entries = [
   {
     entryPoints: ["src/content/itaMatrixContent.ts"],
@@ -74,6 +101,8 @@ async function buildEntry(entry) {
     define: {
       "process.env.NODE_ENV": JSON.stringify(devBuild ? "development" : "production"),
       __MOOFLIGHTS_DEV_BUILD__: JSON.stringify(devBuild),
+      __MOOFLIGHTS_COMPARISON_SENTRY__: JSON.stringify(entry.outfile === "background/serviceWorker.js" ? sentry : null),
+      __MOOFLIGHTS_REMOTE_DIAGNOSTICS__: JSON.stringify(sentry !== null),
     },
   };
 }
@@ -127,6 +156,7 @@ function applyBrowserManifest(manifest) {
 
   const hostPermissions = unique([
     ...(manifest.host_permissions || []),
+    ...(sentry ? [`${sentryOrigin}/*`] : []),
     ...(devBuild ? ["http://localhost/*", "http://127.0.0.1/*"] : []),
   ]);
   const webAccessibleResources = [

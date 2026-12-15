@@ -1,4 +1,5 @@
 import type { AgencyPolicy } from "../shared/otaPolicies";
+import { globalPrivacyControl } from "../shared/privacy";
 import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
@@ -2859,6 +2860,7 @@ async function compareSearchRows(): Promise<void> {
       baseUrl,
       countries,
       baselineSearchResultCount: baseline.results.length,
+      ...(__MOOFLIGHTS_REMOTE_DIAGNOSTICS__ ? { diagnosticsGpc: globalPrivacyControl() } : {}),
       searchBaseline: baseline,
       requestId,
     })) as { ok?: boolean; error?: string } | undefined;
