@@ -22,8 +22,11 @@ import {
   resumeHistorySharing,
 } from "./communityHistory";
 import { updateComparisonCache } from "./comparisonCache";
-import { createComparisonFailureReporter, isGoogleFlightsSearchSource } from "./comparisonDiagnostics";
-import { createComparisonSentrySink } from "./comparisonSentry";
+import {
+  createComparisonFailureReporter,
+  isGoogleFlightsSearchSource,
+  postComparisonFailure,
+} from "./comparisonDiagnostics";
 import { ComparisonTabRegistry, workerTabUrls } from "./comparisonTabs";
 import { fetchProviderMetadataWithCache } from "./providerMetadata";
 import { createSerialQueue } from "./serialQueue";
@@ -72,7 +75,7 @@ let tabCreateQueue = Promise.resolve();
 let lastTabCreatedAt = 0;
 const activeGoogleFlightsComparisonRuns = new Map<string, GoogleFlightsComparisonRun>();
 const serializeWorkerStorage = createSerialQueue();
-const reportComparisonFailure = createComparisonFailureReporter(createComparisonSentrySink(), true);
+const reportComparisonFailure = createComparisonFailureReporter(postComparisonFailure, true);
 const comparisonTabs = new ComparisonTabRegistry(
   chrome.storage.session || chrome.storage.local,
   getTabOrNull,
@@ -238,7 +241,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
         });
         if (
           reportComparisonFailure &&
-          payload.diagnosticsGpc !== true &&
+          payload.diagnosticsGpc === false &&
           !isGoogleFlightsComparisonCancelled(error, run) &&
           isGoogleFlightsSearchSource(sender.url || sender.tab?.url) &&
           (!payload.baseUrl || isGoogleFlightsSearchSource(payload.baseUrl))

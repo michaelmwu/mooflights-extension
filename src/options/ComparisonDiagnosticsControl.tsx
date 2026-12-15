@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { supportsNativeDataConsent } from "../shared/communityPermissions";
+import { comparisonDiagnosticsPermissions } from "../shared/comparisonDiagnosticsPermissions";
 import {
   COMPARISON_DIAGNOSTICS_KEY,
   comparisonDiagnosticsChoice,
@@ -17,6 +19,14 @@ export function ComparisonDiagnosticsControl({
   const [choice, setChoice] = useState<boolean>();
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [nativeDataConsent, setNativeDataConsent] = useState<boolean>();
+
+  useEffect(() => {
+    if (remote)
+      void supportsNativeDataConsent()
+        .then(setNativeDataConsent)
+        .catch(() => setFailed(true));
+  }, [remote]);
 
   useEffect(() => {
     let active = true;
@@ -47,6 +57,13 @@ export function ComparisonDiagnosticsControl({
     setBusy(true);
     setFailed(false);
     try {
+      if (enabled && remote) {
+        if (nativeDataConsent === undefined) return;
+        if (!(await chrome.permissions.request(comparisonDiagnosticsPermissions(nativeDataConsent)))) {
+          setFailed(true);
+          return;
+        }
+      }
       await saveComparisonDiagnosticsChoice(enabled, remote);
       setChoice(enabled);
     } catch {
@@ -69,7 +86,7 @@ export function ComparisonDiagnosticsControl({
             type="checkbox"
             aria-describedby="remote-diagnostics-note"
             checked={choice === true}
-            disabled={busy}
+            disabled={busy || (nativeDataConsent === undefined && choice !== true)}
             onChange={(event) => void save(event.currentTarget.checked)}
           />
         </label>

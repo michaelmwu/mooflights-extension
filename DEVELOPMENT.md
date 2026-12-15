@@ -207,32 +207,23 @@ expectation if you add it to Conductor.
 - Static data that must work offline belongs in `src/shared/data/`.
 - Backend debugging still goes through HTTP API endpoints. Do not put `POSTGRES_URL` or direct database credentials into extension settings.
 
-### Moo Sentry comparison diagnostics
+### Comparison failure reporting
 
-Store builds ignore `MOOFLIGHTS_PUBLIC_SENTRY_DSN` and ship without the Sentry
-host permission. For an isolated development build, obtain the public ingest-only
-configuration for `mooflights-extension` through the approved environment
-interface and run `bun run build:dev`. With the variable unset, the existing local
-diagnostics preference remains available and sends nothing. This extension has
-no server runtime and does not consume `SENTRY_DSN`.
+Chrome and Firefox builds support independent opt-in error reporting under
+Options → Community insights. The extension requests optional access to
+`https://app.mooflights.com/*` when the user opts in. Firefox also uses its native
+optional technical and interaction data permission where available. On older
+versions the Options disclosure and affirmative choice apply.
 
-In the configured build, open Options and choose **Allow error reporting**.
-Consent to local testing or community sharing does not enable reporting. Only a
-terminal Google Flights search comparison failure can send a fixed error class,
-surface, environment and outcome with a random event ID. **Turn diagnostics off**
-stops future reports. Global Privacy Control blocks reporting when exposed by
-the browser on the originating page or in the extension background.
+The background sends a single, empty POST to the fixed first-party diagnostics
+endpoint for an eligible terminal Google Flights search comparison failure.
+The backend alone uses `MOOFLIGHTS_EXTENSION_SENTRY_DSN`. Develop and test with
+a mocked endpoint. Coordinate exactly one real browser signal after backend
+runtime delivery, ingress privacy, retention and scoped scrubbed readback are
+confirmed.
 
-Before using live ingest, confirm that Sentry, its ingress and access logs
-do not retain source IP or GeoIP data. Before enabling a store build, review the
-in-product disclosure, privacy policy, Chrome Web Store dashboard disclosures
-and Firefox data collection declarations against the actual payload, purpose,
-recipient and retention. See the [Chrome Web Store disclosure requirements](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)
-and [User Data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq).
-
-Review the store consent interface with a production-mode unpacked preview using
-`node scripts/build.mjs --sentry-store-preview`. Supply the ingest configuration
-through the approved environment interface and use an isolated browser profile.
-The preview places comparison failure reporting alongside community sharing in
-Options. Each choice is independent and reporting starts off. Standard store
-builds ignore the ingest configuration, and packaging rejects the preview.
+Before publication, verify the Chrome dashboard privacy fields and Firefox
+listing disclosure match [PRIVACY.md](./PRIVACY.md) and the in-product choice.
+See the [Chrome Web Store disclosures](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)
+and [Firefox data consent guidance](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/).
+Packaging rejects development builds and old direct-Sentry previews.

@@ -84,6 +84,7 @@ beforeEach(() => {
   hangRenderer = false;
   nextTab = 100;
   api = {
+    permissions: { contains: vi.fn(async () => true) },
     runtime: { onMessage: messages, onInstalled: event(), lastError: undefined },
     storage: { local: storage(local), session: storage(session), onChanged: changes },
     tabs: {
@@ -371,66 +372,63 @@ it.each(["revoke", "GPC"] as const)("rechecks %s while a terminal failure is awa
   expect(fixture.fetch).not.toHaveBeenCalled();
 });
 
-it.each(["allow", "unconfigured", "local consent", "decline", "withdraw", "page GPC", "worker GPC"] as const)(
-  "gates the Sentry transport for a synthetic failure with %s",
-  async (scenario) => {
-    diagnostics.useTransport = true;
-    const fixture = setupSearchFixture({ terminal: true, pageGpc: scenario === "page GPC" });
-    fixture.fetch.mockResolvedValue(new Response());
-    const endpoint = "https://sentry.travelwithmoo.com/api/123/envelope/";
-    vi.stubGlobal(
-      "__MOOFLIGHTS_COMPARISON_SENTRY__",
-      scenario === "unconfigured" ? null : { endpoint, publicKey: "synthetic-key" },
-    );
-    vi.stubGlobal("navigator", { globalPrivacyControl: scenario === "worker GPC" });
-    await saveComparisonDiagnosticsChoice(scenario !== "decline", scenario !== "local consent");
-
-    await import("./serviceWorker");
-    fixture.start();
-    if (scenario === "withdraw") await saveComparisonDiagnosticsChoice(false, true);
-    await vi.advanceTimersByTimeAsync(30000);
-    expect(fixture.completions()).toEqual([
-      {
-        command: "googleFlightsSearchComparisonComplete",
-        requestId: "fixture-request",
-        ok: false,
-        error: fixtureError,
+it.each([
+  "allow",
+  "fresh",
+  "local consent",
+  "old remote consent",
+  "decline",
+  "withdraw",
+  "page GPC",
+  "worker GPC",
+  "no host grant",
+  "no Firefox grant",
+  "Firefox allows",
+] as const)("gates the first-party empty POST for a synthetic failure with %s", async (scenario) => {
+  diagnostics.useTransport = true;
+  const fixture = setupSearchFixture({ terminal: true, pageGpc: scenario === "page GPC" });
+  fixture.fetch.mockResolvedValue(new Response(null, { status: 204 }));
+  const endpoint = "https://app.mooflights.com/api/extension/v1/diagnostics/comparison-failure";
+  if (scenario === "no Firefox grant" || scenario === "Firefox allows") {
+    vi.stubGlobal("browser", {
+      permissions: {
+        getAll: async () => ({ data_collection: scenario === "Firefox allows" ? ["technicalAndInteraction"] : [] }),
       },
-    ]);
-    if (scenario !== "allow") {
-      expect(fixture.fetch).not.toHaveBeenCalled();
-      return;
-    }
-
-    expect(fixture.fetch).toHaveBeenCalledExactlyOnceWith(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-sentry-envelope",
-        "X-Sentry-Auth": "Sentry sentry_version=7, sentry_key=synthetic-key",
-      },
-      body: expect.any(String),
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-      redirect: "error",
-      signal: expect.any(AbortSignal),
     });
-    const request = fixture.fetch.mock.calls[0]?.[1] as RequestInit;
-    const envelope = String(request.body)
-      .split("\n")
-      .map((line) => JSON.parse(line));
-    const eventId = envelope[0]?.event_id;
-    expect(eventId).toMatch(/^[a-f0-9]{32}$/);
-    expect(envelope).toEqual([
-      { event_id: eventId },
-      { type: "event" },
-      {
-        event_id: eventId,
-        platform: "javascript",
-        level: "error",
-        environment: "test",
-        exception: { values: [{ type: "search_comparison_failed" }] },
-        tags: { surface: "google-flights-search", outcome: "terminal_failure" },
-      },
-    ]);
-  },
-);
+  }
+  api.permissions.contains.mockImplementation(async (permissions: { data_collection?: string[] }) => {
+    if (scenario === "Firefox allows") return permissions.data_collection?.includes("technicalAndInteraction");
+    return scenario !== "no host grant" && !permissions.data_collection?.includes("technicalAndInteraction");
+  });
+  vi.stubGlobal("navigator", { globalPrivacyControl: scenario === "worker GPC" });
+  if (scenario !== "fresh") {
+    await saveComparisonDiagnosticsChoice(scenario !== "decline", scenario !== "local consent");
+  }
+  if (scenario === "old remote consent") local[COMPARISON_DIAGNOSTICS_KEY] = "remote-comparison-diagnostics-v1";
+
+  await import("./serviceWorker");
+  fixture.start();
+  if (scenario === "withdraw") await saveComparisonDiagnosticsChoice(false, true);
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(fixture.completions()).toEqual([
+    {
+      command: "googleFlightsSearchComparisonComplete",
+      requestId: "fixture-request",
+      ok: false,
+      error: fixtureError,
+    },
+  ]);
+  if (scenario !== "allow" && scenario !== "Firefox allows") {
+    expect(fixture.fetch).not.toHaveBeenCalled();
+    return;
+  }
+
+  expect(fixture.fetch).toHaveBeenCalledExactlyOnceWith(endpoint, {
+    method: "POST",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    redirect: "error",
+    cache: "no-store",
+    signal: expect.any(AbortSignal),
+  });
+});
