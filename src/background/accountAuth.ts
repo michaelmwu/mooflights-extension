@@ -320,7 +320,8 @@ export class MooAccountAuthController {
     try {
       const result = await this.storeSession(session, generation);
       if (!result.stored) await this.revokeIssuedSessionIfAllowed(session, generation);
-      if (result.replaced) await this.revokeSession(result.replaced).catch(() => undefined);
+      // A refresh continues the same grant. Revoking it can invalidate the saved session.
+      if (result.replaced && !previousSession) await this.revokeSession(result.replaced).catch(() => undefined);
       return result.stored;
     } catch (error) {
       await this.revokeIssuedSessionIfAllowed(session, generation);

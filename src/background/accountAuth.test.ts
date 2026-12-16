@@ -255,6 +255,23 @@ describe("Moo Account OIDC client", () => {
     expect(refreshBody.get("resource")).toBe(AUDIENCE);
   });
 
+  it.each(["omitted", "unchanged"] as const)("keeps the grant when a refresh token is %s", async (mode) => {
+    const store = new MemorySessionStore();
+    store.session = persistedSession({ accessTokenExpiresAt: NOW - 1 });
+    const requests: Request[] = [];
+    const controller = new MooAccountAuthController(CONFIG, {
+      sessionStore: store,
+      getRedirectUrl: () => REDIRECT_URI,
+      launchWebAuthFlow: vi.fn(),
+      fetch: oidcFetch(requests, () => "unused", {}, { refreshMode: mode }),
+      now: () => NOW,
+    });
+
+    expect((await controller.getState()).status).toBe("signed-in");
+    expect(store.session).toMatchObject({ accessToken: "rotated-access-token", refreshToken: "refresh-token" });
+    expect(requests.some((request) => request.url === `${ISSUER}/oauth2/revoke`)).toBe(false);
+  });
+
   it("shares one rotating refresh across concurrent state reads", async () => {
     const store = new MemorySessionStore();
     store.session = persistedSession({ accessTokenExpiresAt: NOW - 1 });
@@ -503,7 +520,7 @@ function oidcFetch(
   requests: Request[],
   nonce: () => string,
   metadataOverrides: Record<string, unknown> = {},
-  options: { tamperIdToken?: boolean; issuer?: string } = {},
+  options: { tamperIdToken?: boolean; issuer?: string; refreshMode?: "omitted" | "unchanged" } = {},
 ): typeof fetch {
   const issuer = options.issuer || ISSUER;
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -532,7 +549,12 @@ function oidcFetch(
       if (body.get("grant_type") === "refresh_token") {
         return jsonResponse({
           access_token: "rotated-access-token",
-          refresh_token: "rotated-refresh-token",
+          refresh_token:
+            options.refreshMode === "omitted"
+              ? undefined
+              : options.refreshMode === "unchanged"
+                ? "refresh-token"
+                : "rotated-refresh-token",
           token_type: "Bearer",
           expires_in: 300,
           scope: "openid profile email offline_access",
