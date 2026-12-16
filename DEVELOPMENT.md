@@ -157,7 +157,10 @@ bun run release:verify
 - `Chrome Web Store Submission`: runs on demand for an existing published GitHub release. It downloads the release's Chrome ZIP, verifies the archive and manifest version, and defaults to a dry run.
 
 Neither workflow needs backend secrets. The extension build must not read `.env`. Release workflows that enable Moo
-Account need only the non-secret issuer, public client ID, and resource audience values.
+Account use repository variables `MOOFLIGHTS_AUTH_ISSUER` and `MOOFLIGHTS_AUTH_AUDIENCE` for both browsers.
+Set `MOOFLIGHTS_AUTH_CLIENT_ID` to the Chrome public client ID and `MOOFLIGHTS_FIREFOX_AUTH_CLIENT_ID` to the
+Firefox public client ID. For a local Firefox review archive, pass the released Firefox client ID as
+`MOOFLIGHTS_AUTH_CLIENT_ID` along with the issuer and audience.
 
 For live submissions, GitHub Actions uses a short-lived OAuth token for a dedicated Google Cloud service account:
 

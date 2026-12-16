@@ -44,6 +44,18 @@ Run these commands in the extracted source directory with internet access to the
 
 \`\`\`sh
 bun install --frozen-lockfile
+EOF
+if jq -e '.permissions | index("identity") != null' "$output_dir/extension/manifest.json" >/dev/null; then
+  for name in MOOFLIGHTS_AUTH_ISSUER MOOFLIGHTS_AUTH_CLIENT_ID MOOFLIGHTS_AUTH_AUDIENCE; do
+    value=${!name:-}
+    if [[ -z "$value" ]] || ! grep -Fq -- "$value" "$output_dir/extension/background/serviceWorker.js"; then
+      echo "Set $name to the public value compiled into the released Firefox package." >&2
+      exit 1
+    fi
+    printf 'export %s=%q\n' "$name" "$value" >> "$build_notes_dir/AMO-BUILD.md"
+  done
+fi
+cat >> "$build_notes_dir/AMO-BUILD.md" <<EOF
 bun run package:firefox
 \`\`\`
 
