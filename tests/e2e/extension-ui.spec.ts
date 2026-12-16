@@ -6,11 +6,17 @@ test("loads the Manifest V3 service worker", async ({ extensionId, extensionServ
   const manifest = await extensionServiceWorker.evaluate(() => chrome.runtime.getManifest());
   expect(manifest.manifest_version).toBe(3);
   expect(manifest.name).toBe("MooFlights");
+  expect(manifest.permissions).toContain("identity");
+  expect(manifest.host_permissions).toContain("https://auth.travelwithmoo.com/*");
+  expect(manifest.host_permissions).not.toContain("https://api.mooflights.com/*");
 });
 
 test("renders the popup against extension storage defaults", async ({ openExtensionPage }) => {
   const page = await openExtensionPage("popup/index.html");
 
+  await expect(page.getByRole("heading", { name: "Moo Account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByText(/does not share flight searches or itineraries/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "MooFlights", exact: true })).toBeVisible();
   await expect(page.getByText("Tools for Google Flights, Skyscanner, and ITA Matrix.")).toBeVisible();
   await expect(page.locator("header img")).toHaveJSProperty("naturalWidth", 64);
@@ -71,6 +77,7 @@ test("persists Google Flights country settings from the options page", async ({ 
 
   await expect(page.getByRole("heading", { name: "MooFlights", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Google Flights" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Moo Account" })).toBeVisible();
 
   await page.getByLabel("Add country").fill("FR");
   await page.getByRole("button", { name: "Add" }).click();

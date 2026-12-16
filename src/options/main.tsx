@@ -22,6 +22,7 @@ import {
   isAllGoogleFlightsCountryCodes,
 } from "../shared/googleFlightsCountries";
 import { createTranslator, htmlLang, LANGUAGE_OPTIONS } from "../shared/i18n";
+import { MooAccountPanel } from "../shared/MooAccountPanel";
 import {
   type MileageProgramOption,
   mileageProgramTierOptions,
@@ -54,6 +55,7 @@ function Options(): React.ReactElement {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [nativeDataConsent, setNativeDataConsent] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const t = useMemo(() => createTranslator(settings.language), [settings.language]);
   const airportAreas = useMemo(() => airportAreaOptions(settings.language), [settings.language]);
   const googleFlightsCountries = useMemo(
@@ -69,13 +71,17 @@ function Options(): React.ReactElement {
   );
 
   useEffect(() => {
-    void Promise.all([loadSettings(), supportsNativeDataConsent()]).then(([next, nativeConsent]) => {
-      setNativeDataConsent(nativeConsent);
-      latestSettings.current = next;
-      setSettings(next);
-      setHistoryUrl(next.communityHistory.baseUrl || DEFAULT_HISTORY_API_ORIGIN);
-      setHistoryLoaded(true);
-    });
+    void Promise.all([loadSettings(), supportsNativeDataConsent()]).then(
+      ([next, nativeConsent]) => {
+        setNativeDataConsent(nativeConsent);
+        latestSettings.current = next;
+        setSettings(next);
+        setHistoryUrl(next.communityHistory.baseUrl || DEFAULT_HISTORY_API_ORIGIN);
+        setHistoryLoaded(true);
+        setSettingsLoaded(true);
+      },
+      () => setSettingsLoaded(true),
+    );
   }, []);
 
   useEffect(() => {
@@ -278,7 +284,7 @@ function Options(): React.ReactElement {
   const hiddenProviders = configurableProviders.filter((provider) => settings.hiddenProviderIds.includes(provider.id));
 
   return (
-    <main>
+    <main inert={!settingsLoaded} aria-busy={!settingsLoaded}>
       <header>
         <div className="title">
           <img src={chrome.runtime.getURL("assets/extension-icons/icon-48.png")} alt="" width="48" height="48" />
@@ -290,6 +296,7 @@ function Options(): React.ReactElement {
         <span>{saved ? t("saved") : " "}</span>
       </header>
 
+      <MooAccountPanel t={t} />
       <section className="community-card" aria-labelledby="community-heading">
         <div className="community-heading">
           <CommunityIcon />

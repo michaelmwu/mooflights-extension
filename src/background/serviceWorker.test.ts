@@ -84,7 +84,7 @@ beforeEach(() => {
   hangRenderer = false;
   nextTab = 100;
   api = {
-    permissions: { contains: vi.fn(async () => true) },
+    permissions: { contains: vi.fn(async () => true), onRemoved: { addListener: vi.fn() } },
     runtime: { onMessage: messages, onInstalled: event(), lastError: undefined },
     storage: { local: storage(local), session: storage(session), onChanged: changes },
     tabs: {

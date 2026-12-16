@@ -14,6 +14,7 @@ import {
   historyBaseUrl,
 } from "../shared/communitySettings";
 import { createTranslator, htmlLang } from "../shared/i18n";
+import { MooAccountPanel } from "../shared/MooAccountPanel";
 import { DEFAULT_SETTINGS, loadSettings, mergeSettings, patchSettings, SETTINGS_KEY } from "../shared/storage";
 import { ticketDisclosures, visibleFareStatements } from "../shared/ticketTerms";
 import { TRAVEL_WITH_MOO_URL } from "../shared/travelWithMoo";
@@ -236,6 +237,7 @@ function Popup(): React.ReactElement {
         </div>
       </header>
 
+      <MooAccountPanel t={t} compact />
       {flightTab !== undefined && (
         <section className="tab-context" aria-live="polite">
           {flightTab?.site === "Trip.com" ? (
