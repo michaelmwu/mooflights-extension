@@ -15,6 +15,7 @@ const stableDist = process.argv.includes("--stable-dist") || process.env.MOOFLIG
 const dist = await distPath();
 const devBuild = watch || process.argv.includes("--dev") || process.env.MOOFLIGHTS_DEV_BUILD === "1";
 const accountAuth = resolveAuthBuildConfig(process.env, { devBuild });
+const accountAuthJson = JSON.stringify(accountAuth).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 
 if (process.argv.includes("--sentry-store-preview")) {
   throw new Error("The Sentry store preview was retired. Build the first-party diagnostics release instead.");
@@ -77,6 +78,9 @@ async function buildEntry(entry) {
     minify: !devBuild,
     target: browser === "firefox" ? "firefox107" : "chrome114",
     legalComments: "linked",
+    ...(browser === "firefox" && entry.outfile === "background/serviceWorker.js"
+      ? { banner: { js: `// MooFlights account build config: ${accountAuthJson}` } }
+      : {}),
     define: {
       "process.env.NODE_ENV": JSON.stringify(devBuild ? "development" : "production"),
       __MOOFLIGHTS_DEV_BUILD__: JSON.stringify(devBuild),
