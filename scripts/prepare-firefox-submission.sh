@@ -26,7 +26,9 @@ unzip -q "$output_dir/$asset" -d "$output_dir/extension"
 build_notes_dir=$(mktemp -d)
 trap 'rm -r -- "$build_notes_dir"' EXIT
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-node "$script_dir/firefox-reviewer-auth.mjs" "$output_dir/extension" "$version" > "$build_notes_dir/account-env"
+tagged_validator=$(git ls-tree "$release_commit" -- scripts/firefox-reviewer-auth.mjs)
+node "$script_dir/firefox-reviewer-auth.mjs" "$output_dir/extension" "$version" "$tagged_validator" \
+  > "$build_notes_dir/account-env"
 bun_version=$(git show "$release_commit:package.json" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).packageManager.replace(/^bun@/, "")')
 cat > "$build_notes_dir/AMO-BUILD.md" <<EOF
 # Build MooFlights $version for Firefox
