@@ -23,17 +23,12 @@ gh release download "$release_tag" --pattern "$asset" --dir "$output_dir"
 unzip -tq "$output_dir/$asset"
 unzip -q "$output_dir/$asset" -d "$output_dir/extension"
 
-node --input-type=module - "$output_dir/extension/manifest.json" "$version" <<'NODE'
-import { readFileSync } from 'node:fs';
-const [path, expectedVersion] = process.argv.slice(2);
-const manifest = JSON.parse(readFileSync(path, 'utf8'));
-if (manifest.version !== expectedVersion || manifest.browser_specific_settings?.gecko?.id !== 'extension@mooflights.com') {
-  throw new Error('Firefox XPI manifest does not match the expected version and add-on ID.');
-}
-NODE
-
 build_notes_dir=$(mktemp -d)
 trap 'rm -r -- "$build_notes_dir"' EXIT
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+tagged_validator=$(git ls-tree "$release_commit" -- scripts/firefox-reviewer-auth.mjs)
+node "$script_dir/firefox-reviewer-auth.mjs" "$output_dir/extension" "$version" "$tagged_validator" \
+  > "$build_notes_dir/account-env"
 bun_version=$(git show "$release_commit:package.json" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).packageManager.replace(/^bun@/, "")')
 cat > "$build_notes_dir/AMO-BUILD.md" <<EOF
 # Build MooFlights $version for Firefox
@@ -44,6 +39,9 @@ Run these commands in the extracted source directory with internet access to the
 
 \`\`\`sh
 bun install --frozen-lockfile
+EOF
+cat "$build_notes_dir/account-env" >> "$build_notes_dir/AMO-BUILD.md"
+cat >> "$build_notes_dir/AMO-BUILD.md" <<EOF
 bun run package:firefox
 \`\`\`
 
