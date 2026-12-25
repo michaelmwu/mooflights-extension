@@ -15,6 +15,12 @@ Both generated manifests request:
 - required host access for daily cached public USD FX rates from `https://cdn.jsdelivr.net/*` and
   `https://api.fxratesapi.com/*`
 
+When all three Moo Account build variables are present, the generated manifest additionally requests `identity` and
+host access for only the configured OIDC issuer origin. The API resource audience is not a host permission.
+On Firefox, account-enabled builds also require Firefox 140 or later and list account authentication/profile data as
+optional data collection; the extension requests consent only when the user clicks Sign in. Account-disabled Firefox
+builds retain the Firefox 107 minimum and existing optional community and diagnostics permissions.
+
 The Firefox build also requests `tabs` because its background script reads active tab URLs while coordinating ITA Matrix
 auto-open handoffs.
 
@@ -49,15 +55,19 @@ injects the visible panel on booking pages and on ITA Matrix handoff itinerary p
 
 `src/background/serviceWorker.ts` is bundled as the Chrome MV3 service worker and as the Firefox MV2 event-page
 background script. It runs the country checks with bounded concurrency, retries sparse country results once when the
-baseline page is dense, and closes temporary tabs after parsing.
+baseline page is dense, and closes temporary tabs after parsing. In an account-enabled build it also owns the public
+OIDC client, launches user-initiated browser auth, persists private credentials in extension-origin IndexedDB, refreshes
+expiring sessions, and best-effort revokes credentials on sign-out. Account runtime messages are accepted only from
+trusted popup/options extension pages.
 
 ## Popup
 
-`src/popup/` shows quick status and links to ITA Matrix/options.
+`src/popup/` shows quick status, optional Moo Account state, and links to ITA Matrix/options.
 
 ## Options
 
-`src/options/` manages local settings.
+`src/options/` manages local settings and the optional Moo Account connection. Signing in does not change local privacy
+or Community Intelligence settings.
 
 ## Shared Modules
 
@@ -66,6 +76,7 @@ baseline page is dense, and closes temporary tabs after parsing.
 - `airports.ts`: airport filtering helpers.
 - `storage.ts`: settings defaults and persistence.
 - `backendClient.ts`: optional hosted metadata client with silent fallback.
+- `accountMessages.ts`: token-free account UI state and typed trusted-page runtime contracts.
 - `currencyRates.ts`: public USD FX-rate fetch/cache helper for approximate revenue-based mileage conversion.
 - `mileageEarnings.ts`: compact offline earnings estimates plus outbound Where to Credit link helpers.
 
@@ -83,3 +94,29 @@ It is used to show rough earning estimates such as:
 This snapshot should be generated only from approved airline/program public earning charts, licensed datasets, or curated
 MooTravel reference data. Where to Credit should be treated as an outbound lookup destination, not as the source copied
 into the extension. Snapshot refresh automation is tracked in GitHub issue #7.
+
+## Comparison Lifecycle And Rendering
+
+The background acknowledges a comparison immediately. Results and completion arrive through progress messages; a content-side watchdog clears an idle run after 120 seconds without progress, including recovery on focus after timer throttling. Renderer messages have five-second deadlines and can be aborted with their run.
+
+The worker records temporary tab ownership in `chrome.storage.session`, with local-storage fallback where session storage is unavailable. Each temporary tab starts at a uniquely marked blank URL, is registered, and then navigates to its marked destination. Startup sweeps recorded leftovers, validating markers before closing tabs so reused IDs cannot close unrelated pages. Removing a source tab cancels its run. Comparison tabs answer parse/expansion messages without installing the panel, observers, navigation polling or historical-fare requests; expansion cannot re-enable UI work.
+
+The worker serializes read-modify-write operations for comparison caches and Matrix auto-open tickets, and skips unchanged ticket writes. Provider-metadata fetches have a five-second deadline and a persisted five-minute retry interval. Local feature behavior remains the fallback.
+
+Google Flights rendering uses a debounce with a one-second maximum wait, a cheap URL-change poll for isolated-world SPA navigation, and one parsed search snapshot per render tick. Badges, historical previews and cache restoration reuse that snapshot. Cache misses are memoized and invalidated by relevant storage changes. Debug-detail factories do no work when debugging is disabled. The stylesheet and delegated root handlers survive content renders.
+
+## Worker Bundle Boundary
+
+The background imports consent settings through `communitySettings.ts`; importing the complete settings/provider registry would pull airport and mileage datasets into every worker wake. Keep those datasets in content/UI entrypoints that need them.
+
+Use `bun run build -- --metafile` (or add `--metafile` to a dev build) to write esbuild input metadata next to each generated JavaScript entry as `.meta.json`. Inspect the worker inputs when changing shared imports. In the reviewed development build, removing the heavy settings import reduced the worker from 910,189 to 79,630 bytes; neither `airports.json` nor `mileage-earning.json` is a worker input.
+
+## FX Network Fallback
+
+Each public FX source has a five-second fetch deadline. Same-page callers share an in-flight request, and a persisted last-failure timestamp suppresses another attempt for 30 minutes after an unsuccessful refresh, including across page loads. Fresh cached rates still use the existing one-day TTL; a valid stale snapshot remains the fallback when both sources fail. No mileage UI waits indefinitely on a rate fetch.
+
+FX cooldown begins only after both sources fail; a pending request in another tab does not suppress a new tab’s initial load.
+
+## ITA Rendering
+
+A single document observer dispatches work by page type and ignores extension-owned mutations. Grid revisions prevent parsing unchanged, already annotated results. Rendering keeps the stylesheet and delegated listeners installed, and bounded debounces ensure streaming page updates cannot postpone work indefinitely.

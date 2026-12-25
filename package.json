@@ -1,6 +1,6 @@
 {
   "name": "mooflights-extension",
-  "version": "0.0.10",
+  "version": "0.0.13",
   "description": "MooFlights Google Flights and ITA Matrix companion.",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -37,18 +37,20 @@
     "webstore:submit": "node scripts/submit-chrome-webstore.mjs"
   },
   "dependencies": {
+    "oauth4webapi": "^3.8.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.12",
     "@playwright/test": "^1.62.1",
-    "@types/chrome": "^0.2.7",
+    "@types/chrome": "^0.2.8",
     "@types/react": "^19.2.18",
     "@types/node": "^26.4.0",
-    "@types/react-dom": "^19.2.5",
+    "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",
     "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.5",
     "jsdom": "^30.0.1",
     "rimraf": "^6.1.2",
     "typescript": "^7.0.2",
