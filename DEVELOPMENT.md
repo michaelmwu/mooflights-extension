@@ -36,6 +36,40 @@ bun run build:dev
 
 Dev builds expose an options-page "Developer Backend" section for pointing the extension at a locally running API such as `http://localhost:3000`. Production builds hide this section.
 
+## Moo Account Builds
+
+Account support is disabled when all account variables are absent. A partial configuration fails the build so a release
+cannot silently ship a mismatched issuer or client:
+
+```sh
+MOOFLIGHTS_AUTH_ISSUER=https://auth.travelwithmoo.com \
+MOOFLIGHTS_AUTH_CLIENT_ID=mooflights-extension-dev \
+MOOFLIGHTS_AUTH_AUDIENCE=https://api.mooflights.com \
+bun run build:dev
+```
+
+Production issuer and audience URLs must use HTTPS. Dev builds also accept HTTP loopback URLs, which allows a local
+identity service without coupling ordinary extension work to it:
+
+```sh
+MOOFLIGHTS_AUTH_ISSUER=http://127.0.0.1:4310 \
+MOOFLIGHTS_AUTH_CLIENT_ID=mooflights-extension-local \
+MOOFLIGHTS_AUTH_AUDIENCE=http://localhost:48731 \
+bun run build:dev
+```
+
+Register the exact value returned by `chrome.identity.getRedirectURL("moo-account")` for each production/development
+extension identity. Chrome and Firefox use different redirect origins. Account clients are public: never add a client
+secret to a build variable, manifest, source file, or extension setting.
+
+Account-enabled Firefox builds require Firefox 140 or later and declare `authenticationInfo` and
+`personallyIdentifyingInfo` as optional data-collection permissions. Firefox requests those permissions only when the
+user chooses Sign in. Account-disabled Firefox builds keep the Firefox 107 minimum and existing optional
+community and diagnostics permissions.
+
+Release and Chrome Web Store workflows read the three public values from repository variables with the same names. If
+all three variables are unset, packages remain account-disabled; if only some are set, packaging fails closed.
+
 For Firefox:
 
 ```sh
@@ -122,17 +156,61 @@ bun run release:verify
 
 - `Chrome Web Store Submission`: runs on demand for an existing published GitHub release. It downloads the release's Chrome ZIP, verifies the archive and manifest version, and defaults to a dry run.
 
-For a live submission, configure the following GitHub Actions secrets using [Google's Chrome Web Store API setup guide](https://developer.chrome.com/docs/webstore/using-api/):
+Neither workflow needs backend secrets. The extension build must not read `.env`. Release workflows that enable Moo
+Account use repository variables `MOOFLIGHTS_AUTH_ISSUER` and `MOOFLIGHTS_AUTH_AUDIENCE` for both browsers.
+Set `MOOFLIGHTS_AUTH_CLIENT_ID` to the Chrome public client ID and `MOOFLIGHTS_FIREFOX_AUTH_CLIENT_ID` to the
+Firefox public client ID. For a local Firefox review archive, pass the released Firefox client ID as
+`MOOFLIGHTS_AUTH_CLIENT_ID` along with the issuer and audience.
 
-- `CHROME_WEBSTORE_CLIENT_ID`
-- `CHROME_WEBSTORE_CLIENT_SECRET`
-- `CHROME_WEBSTORE_REFRESH_TOKEN`
-- `CHROME_WEBSTORE_PUBLISHER_ID`
-- `CHROME_WEBSTORE_EXTENSION_ID`
+For live submissions, GitHub Actions uses a short-lived OAuth token for a dedicated Google Cloud service account:
+
+1. Enable the Chrome Web Store API and IAM Service Account Credentials API in Google Cloud, then link the service account email in the Chrome Web Store Developer Dashboard. The store listing must already exist. Follow [Google's service account setup guide](https://developer.chrome.com/docs/webstore/service-accounts).
+2. Set up a GitHub OIDC workload identity provider and grant the matching GitHub identity `roles/iam.workloadIdentityUser` on that service account. Restrict the provider to this repository and the submission workflow on `main`. For example, use the following provider attribute condition with GitHub's OIDC claims. Follow [Google's deployment pipeline federation guide](https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines).
+
+   ```text
+   assertion.repository == 'michaelmwu/mooflights-extension' &&
+   assertion.workflow_ref == 'michaelmwu/mooflights-extension/.github/workflows/chrome-webstore-prototype.yml@refs/heads/main' &&
+   assertion.event_name == 'workflow_dispatch'
+   ```
+
+3. Set these GitHub Actions repository **variables**:
+
+   - `CHROME_WEBSTORE_WIF_PROVIDER` — full provider resource name (`projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER`).
+   - `CHROME_WEBSTORE_SERVICE_ACCOUNT` — linked Google Cloud service account email.
+
+4. Set these GitHub Actions repository **secrets** using the IDs from the Developer Dashboard:
+
+   - `CHROME_WEBSTORE_PUBLISHER_ID`
+   - `CHROME_WEBSTORE_EXTENSION_ID`
 
 In **Actions → Chrome Web Store Submission → Run workflow**, select `main`, enter the published tag, and leave **dry_run** enabled for the first run. For a live run, disable **dry_run** and choose `DEFAULT_PUBLISH` to publish after Google approves the submission or `STAGED_PUBLISH` to publish later. Enable **upload_only** to upload without submitting for review.
 
-Firefox Add-ons signing and submission are manual. GitHub releases contain an unsigned XPI for submission or testing. The extension build must not read `.env`.
+A dry run verifies the archive and previews the request without authenticating to Google. Enable **status_only** on `main` to verify authentication and check the store listing without a release tag or upload. For local CLI use, the submission script also accepts the existing client ID, client secret, and refresh token as an alternative to `CHROME_WEBSTORE_ACCESS_TOKEN`.
+
+### Firefox Add-ons
+
+Create the first public listing in the [Firefox Add-ons Developer Hub](https://addons.mozilla.org/developers/).
+Prepare both the published XPI and a matching reviewer source archive with build instructions:
+
+```sh
+bash scripts/prepare-firefox-submission.sh v0.0.11 artifacts/firefox-submission-0.0.11
+```
+
+Upload the XPI and source ZIP to the listing. Use the `AGPL-3.0-only` license and keep the add-on ID
+`extension@mooflights.com`. Use the project's [privacy policy](./PRIVACY.md) for the listing.
+
+After the first listing is approved, add Mozilla's API credentials to the `firefox-addons` GitHub Actions environment
+as secrets named `JWT_ISSUER` and `JWT_SECRET`, then set the repository Actions variable `FIREFOX_ADDONS_AUTO_SUBMIT`
+to `true`. The environment accepts only `main`.
+
+Once enabled, publishing a stable GitHub release queues Firefox submission on `main`. Releases published by the
+packaging workflow dispatch the submission directly after attaching the assets. Drafts and prereleases are excluded.
+The submission verifies the release XPI, lints it with Mozilla's `web-ext`, and uploads the package and matching
+source archive for review. The workflow reports submission, while Mozilla handles signing and review.
+To check or retry a published release, run **Firefox Add-ons Submission** on `main` with the release tag.
+The dry-run option defaults to on and does not contact Mozilla.
+
+The extension build must not read `.env`.
 
 ## Stable Unpacked Extension Path
 
@@ -168,3 +246,24 @@ expectation if you add it to Conductor.
 - Popup and options pages are static HTML files plus bundled React entrypoints.
 - Static data that must work offline belongs in `src/shared/data/`.
 - Backend debugging still goes through HTTP API endpoints. Do not put `POSTGRES_URL` or direct database credentials into extension settings.
+
+### Comparison failure reporting
+
+Chrome and Firefox builds support independent opt-in error reporting under
+Options → Community insights. The extension requests optional access to
+`https://app.mooflights.com/*` when the user opts in. Firefox also uses its native
+optional technical and interaction data permission where available. On older
+versions the Options disclosure and affirmative choice apply.
+
+The background sends a single, empty POST to the fixed first-party diagnostics
+endpoint for an eligible terminal Google Flights search comparison failure.
+The backend alone uses `MOOFLIGHTS_EXTENSION_SENTRY_DSN`. Develop and test with
+a mocked endpoint. Coordinate exactly one real browser signal after backend
+runtime delivery, ingress privacy, retention and scoped scrubbed readback are
+confirmed.
+
+Before publication, verify the Chrome dashboard privacy fields and Firefox
+listing disclosure match [PRIVACY.md](./PRIVACY.md) and the in-product choice.
+See the [Chrome Web Store disclosures](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)
+and [Firefox data consent guidance](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/).
+Packaging rejects development builds and old direct-Sentry previews.

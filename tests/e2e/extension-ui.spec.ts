@@ -6,15 +6,25 @@ test("loads the Manifest V3 service worker", async ({ extensionId, extensionServ
   const manifest = await extensionServiceWorker.evaluate(() => chrome.runtime.getManifest());
   expect(manifest.manifest_version).toBe(3);
   expect(manifest.name).toBe("MooFlights");
+  expect(manifest.permissions).toContain("identity");
+  expect(manifest.host_permissions).toContain("https://auth.travelwithmoo.com/*");
+  expect(manifest.host_permissions).not.toContain("https://api.mooflights.com/*");
 });
 
 test("renders the popup against extension storage defaults", async ({ openExtensionPage }) => {
   const page = await openExtensionPage("popup/index.html");
 
+  await expect(page.getByRole("heading", { name: "Moo Account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByText(/does not share flight searches or itineraries/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "MooFlights", exact: true })).toBeVisible();
   await expect(page.getByText("Tools for Google Flights, Skyscanner, and ITA Matrix.")).toBeVisible();
   await expect(page.locator("header img")).toHaveJSProperty("naturalWidth", 64);
   await expect(page.getByRole("button", { name: "Options", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Travel With Moo" })).toHaveAttribute(
+    "href",
+    "https://travelwithmoo.com/",
+  );
   await expect(page.getByText("Open a flight search to use MooFlights")).toBeVisible();
   await expect(page.getByRole("link", { name: "Google Flights" })).toHaveAttribute(
     "href",
@@ -67,6 +77,7 @@ test("persists Google Flights country settings from the options page", async ({ 
 
   await expect(page.getByRole("heading", { name: "MooFlights", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Google Flights" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Moo Account" })).toBeVisible();
 
   await page.getByLabel("Add country").fill("FR");
   await page.getByRole("button", { name: "Add" }).click();
@@ -79,6 +90,43 @@ test("persists Google Flights country settings from the options page", async ({ 
   await expect(page.getByText("France")).toBeVisible();
   await page.getByRole("button", { name: "Remove FR" }).click();
   await expect(page.getByText("France")).toBeHidden();
+});
+
+test("bundles the Travel With Moo directory in Options", async ({ openExtensionPage }) => {
+  const page = await openExtensionPage("options/index.html");
+  const directory = page.getByRole("region", { name: "Travel With Moo" });
+
+  await expect(directory).toBeVisible();
+  await expect(directory.getByRole("link", { name: "Travel With Moo ↗" })).toHaveAttribute(
+    "href",
+    "https://travelwithmoo.com/",
+  );
+  await expect(directory.getByRole("heading", { name: "Flight tools" })).toBeVisible();
+  await expect(directory.getByRole("heading", { name: "Travel writing, guides, and deals" })).toBeVisible();
+  await expect(directory.getByRole("heading", { name: "MooFlights browser extension" })).toBeVisible();
+  await expect(directory.getByText("By Mu Travel LLC")).toBeVisible();
+  await expect(directory.getByRole("link", { name: "Install from the Chrome Web Store ↗" })).toHaveAttribute(
+    "href",
+    "https://chromewebstore.google.com/detail/mooflights/egnidmmimlldnapcakhoabcggfjnpioi",
+  );
+  await expect(directory.getByRole("link", { name: "Explore MooFlights features ↗" })).toHaveAttribute(
+    "href",
+    "https://mooflights.com/#features",
+  );
+  await expect(directory.getByRole("link", { name: "Public source ↗" })).toHaveAttribute(
+    "href",
+    "https://github.com/michaelmwu/mooflights-extension",
+  );
+
+  const destinations = await directory
+    .locator(".travel-directory-card")
+    .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
+  expect(destinations).toEqual([
+    "https://michaelinasia.com/",
+    "https://www.demflyers.com/",
+    "https://favorites.demflyers.com/",
+    "https://asiapremiumfares.com/",
+  ]);
 });
 
 test("keeps community history off by default and validates the API URL before consent", async ({
@@ -96,13 +144,17 @@ test("keeps community history off by default and validates the API URL before co
   await expect(page.getByRole("link", { name: "Email deletion request" })).toHaveCount(0);
 });
 
-test("uses one benefit-led consent control for flight contributions and feature usage", async ({
+test("keeps comparison error reporting independent of flight contributions and feature usage", async ({
   openExtensionPage,
   extensionServiceWorker,
 }) => {
   const page = await openExtensionPage("options/index.html");
   const section = page.getByRole("region", { name: "Community insights" });
-  await expect(section.getByRole("checkbox")).toHaveCount(1);
+  const sharing = section.getByRole("checkbox", { name: "Help improve MooFlights" });
+  const diagnostics = section.getByRole("checkbox", { name: "Allow error reporting" });
+  await expect(sharing).toHaveCount(1);
+  await expect(diagnostics).toHaveCount(1);
+  await expect(diagnostics).not.toBeChecked();
   await expect(
     section.getByText(
       "Share flight comparisons and basic feature usage to improve country recommendations and mileage estimates.",
@@ -113,7 +165,7 @@ test("uses one benefit-led consent control for flight contributions and feature 
     "Grouped statistics without an installation link may remain after deletion.",
   );
   await section.screenshot({ path: ".context/qa/community-options.png" });
-  const toggleBox = await section.getByRole("checkbox").boundingBox();
+  const toggleBox = await sharing.boundingBox();
   expect(toggleBox?.width).toBe(38);
   expect(toggleBox?.height).toBe(22);
   await page.setViewportSize({ width: 360, height: 700 });
@@ -122,8 +174,16 @@ test("uses one benefit-led consent control for flight contributions and feature 
   await page.evaluate(() => {
     chrome.permissions.request = async () => true;
   });
-  await section.getByRole("checkbox", { name: "Help improve MooFlights" }).click();
-  await expect(section.getByRole("checkbox")).toBeChecked();
+  await diagnostics.click();
+  await expect(diagnostics).toBeChecked();
+  await expect(sharing).not.toBeChecked();
+  await page.reload();
+  await expect(diagnostics).toBeChecked();
+  await page.evaluate(() => {
+    chrome.permissions.request = async () => true;
+  });
+  await sharing.click();
+  await expect(sharing).toBeChecked();
   const settings = await extensionServiceWorker.evaluate(
     async () => (await chrome.storage.local.get("muTravelSettings")).muTravelSettings,
   );
@@ -132,8 +192,11 @@ test("uses one benefit-led consent control for flight contributions and feature 
     consentVersion: "community-v3",
     baseUrl: "https://app.mooflights.com",
   });
-  await section.getByRole("checkbox").click();
-  await expect(section.getByRole("checkbox")).not.toBeChecked();
+  await sharing.click();
+  await expect(sharing).not.toBeChecked();
+  await expect(diagnostics).toBeChecked();
+  await diagnostics.click();
+  await expect(diagnostics).not.toBeChecked();
 });
 
 test("accepts explicit localhost ports for development API permissions", async ({ extensionServiceWorker }) => {

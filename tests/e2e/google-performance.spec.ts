@@ -9,7 +9,7 @@ function bookingFixture(price = 950): string {
 
 test("bounds mutation refreshes and keeps the stylesheet and delegated controls alive", async ({ context, page }) => {
   await context.route("https://www.google.com/travel/flights**", (route) =>
-    route.fulfill({ contentType: "text/html", body: bookingFixture() }),
+    route.fulfill({ contentType: "text/html", body: bookingFixture().replaceAll("main>", "section>") }),
   );
   await page.goto("https://www.google.com/travel/flights/booking?tfs=performance-fixture&curr=USD&gl=US");
   const panel = page.locator("#mooflights-google-flights-panel");
@@ -79,9 +79,9 @@ test("comparison worker tabs only answer parse messages and never install the pa
     }),
   );
   await page.goto("https://www.google.com/travel/flights/booking?tfs=performance-fixture&curr=USD&gl=US");
-  const panel = page.locator("#mooflights-google-flights-panel");
+  const insight = page.locator("#mooflights-booking-insight");
   const workerPagePromise = context.waitForEvent("page");
-  await panel.getByRole("button", { name: "Compare (2)" }).click();
+  await insight.getByRole("button", { name: "Compare", exact: true }).click();
   const workerPage = await workerPagePromise;
   await expect
     .poll(() => extensionServiceWorker.evaluate(() => Boolean((globalThis as any).performanceWorkerNavigation)))
@@ -90,7 +90,7 @@ test("comparison worker tabs only answer parse messages and never install the pa
     const pending = (globalThis as any).performanceWorkerNavigation;
     return { tabId: pending.tabId as number, url: pending.url as string };
   });
-  await expect(panel.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await expect(insight.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await workerPage.goto(navigation.url);
   await expect
     .poll(() =>
@@ -115,7 +115,7 @@ test("comparison worker tabs only answer parse messages and never install the pa
   expect(expansion).toMatchObject({ ok: true, clicked: true });
   await expect(workerPage.locator("#mooflights-google-flights-panel")).toHaveCount(0);
   await extensionServiceWorker.evaluate(() => (globalThis as any).performanceWorkerNavigation.complete());
-  await expect(panel.getByRole("button", { name: "Compare (2)" })).toBeEnabled();
+  await expect(insight.getByRole("button", { name: "Compare", exact: true })).toBeEnabled();
   await expect.poll(() => workerPage.isClosed()).toBe(true);
 });
 

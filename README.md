@@ -10,12 +10,19 @@ It helps with:
 - Rank curated booking links by local confidence.
 - Optionally contribute shared route/carrier/OTA history to prioritize country checks and show uncertain booking-class estimates from confirmed ITA examples.
 - Filter and insert airport codes on ITA search pages.
+- Optionally connect a shared Moo Account without making core flight tools depend on a hosted service.
 
 The extension is AGPL-3.0-only open-source software owned by Mu Travel LLC. The optional hosted MooTravel backend is separate closed-source infrastructure.
 
 ## Google Flights Country Comparison
 
 On Google Flights booking pages, the extension can compare booking offers across your selected country markets while keeping the displayed currency fixed. This helps surface cases where the same itinerary is cheaper from another country page, while still showing the direct airline price for comparison.
+
+On the booking page, select **Compare** above the booking options. The floating panel links to that row, to Skyscanner, and to ITA Matrix for booking classes and mileage details. If the booking rows have not appeared, you can still compare prices in the panel.
+
+Click a market price to open that country’s booking page. Expand the country to see its sellers. MooFlights can quote supported English checked-bag, change, and cancellation statements from a matching offer visible on the current Google Flights page. Agency servicing fees have a separate label.
+
+On a Trip.com flights page, open the MooFlights toolbar popup after choosing a fare. If the site does not identify the selected fare, highlight a complete English rule paragraph or list item and reopen the popup. The pilot reads the displayed quote locally and omits ambiguous terms.
 
 ![MooFlights Google Flights country comparison panel](./docs/assets/google-flights-country-comparison.png)
 
@@ -100,6 +107,11 @@ The workflow defaults to `dry_run: true`, which packages the extension and print
 - `CHROME_WEBSTORE_EXTENSION_ID`
 
 The refresh token must be authorized for the `https://www.googleapis.com/auth/chromewebstore` OAuth scope.
+
+To include optional Moo Account sign-in in release packages, configure the public repository variables
+`MOOFLIGHTS_AUTH_ISSUER`, `MOOFLIGHTS_AUTH_CLIENT_ID`, and `MOOFLIGHTS_AUTH_AUDIENCE` together. Partial
+configuration fails the package build rather than producing a partially configured extension. No Moo Account client
+secret is used or stored by the extension.
 
 By default, live submissions use `STAGED_PUBLISH`, so Chrome Web Store approval stages the update for a later manual release instead of immediately publishing it. Use `upload_only: true` to upload the package without submitting it for review.
 

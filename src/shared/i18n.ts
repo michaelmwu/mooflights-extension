@@ -17,6 +17,16 @@ export const APP_LANGUAGE_CODES = new Set<AppLanguage>(LANGUAGE_OPTIONS.map((lan
 
 const TRANSLATIONS = {
   en: {
+    remoteDiagnosticsTitle: "Comparison failure reporting",
+    remoteDiagnosticsNote:
+      "Off by default. If a Google Flights search comparison fails, send an empty signal to app.mooflights.com. MooFlights records one fixed error category in its private Sentry system to diagnose failures. The report contains no itinerary, page URL, error message, or account data. Global Privacy Control blocks reporting. You can turn it off here at any time.",
+    remoteDiagnosticsAllow: "Allow error reporting",
+    comparisonDiagnosticsTitle: "Local comparison diagnostics",
+    comparisonDiagnosticsNote:
+      "Off by default. This development setting saves your choice on this device for testing a terminal Google Flights search comparison failure. Diagnostics are never sent, and Global Privacy Control blocks test observations.",
+    comparisonDiagnosticsAllow: "Allow local diagnostics",
+    comparisonDiagnosticsOff: "Turn diagnostics off",
+    comparisonDiagnosticsUnavailable: "Couldn’t load or save your diagnostics choice.",
     historyPromptBenefits: "Get fare-class estimates and better country suggestions when history is available.",
     historyPromptDisclosure: "Shares flight comparisons, confirmed ITA fare classes, and basic usage.",
     historySaveFailed: "Couldn’t save your choice. Please try again.",
@@ -56,6 +66,9 @@ const TRANSLATIONS = {
     popupShowPanel: "Show panel",
     popupRunSearch: "Run a search to see MooFlights tools.",
     popupReloadTab: "Reload this tab to connect MooFlights.",
+    quoteTerms: "Fare terms",
+    quoteHint:
+      "Choose a fare, or highlight a complete English baggage, change or cancellation rule and reopen MooFlights.",
     popupOpenFlightSearch: "Open a flight search to use MooFlights",
     popupPauseSharing: "Pause sharing",
     popupPrivacy: "Privacy",
@@ -108,6 +121,18 @@ const TRANSLATIONS = {
     moreCount: "{count} more",
     options: "Options",
     optionsPageTitle: "MooFlights Options",
+    mooAccount: "Moo Account",
+    mooAccountTagline: "One optional sign-in across Moo apps.",
+    mooAccountLoading: "Checking account status...",
+    mooAccountUnavailable: "Moo Account is temporarily unavailable. Try again.",
+    mooAccountSignedOut:
+      "Sign in to use supported preferences across Moo apps. MooFlights still works without an account.",
+    mooAccountSignIn: "Sign in",
+    mooAccountSigningIn: "Signing in...",
+    mooAccountSignOut: "Sign out",
+    mooAccountSigningOut: "Signing out...",
+    mooAccountPrivacy:
+      "Signing in shares your Moo Account identity (such as name and email) with this extension. It does not share flight searches or itineraries or enable Community Intelligence.",
     developerBackend: "Developer Backend",
     developerBackendNote:
       "Dev-build-only controls for pointing the extension at a locally running MooTravel API. This is an HTTPS/API boundary, not direct database access.",
@@ -116,6 +141,16 @@ const TRANSLATIONS = {
     historyDetails: "What gets shared",
   },
   es: {
+    remoteDiagnosticsTitle: "Informes de fallos de comparación",
+    remoteDiagnosticsNote:
+      "Desactivados de forma predeterminada. Si falla una comparación de búsquedas de Google Flights, se envía una señal vacía a app.mooflights.com. MooFlights registra una categoría fija de error en su sistema privado Sentry para diagnosticar fallos. El informe no incluye itinerarios, URL de páginas, mensajes de error ni datos de cuenta. Global Privacy Control bloquea el envío. Puedes desactivarlo aquí en cualquier momento.",
+    remoteDiagnosticsAllow: "Permitir informes de errores",
+    comparisonDiagnosticsTitle: "Diagnóstico local de comparaciones",
+    comparisonDiagnosticsNote:
+      "Desactivado de forma predeterminada. Esta opción de desarrollo guarda tu decisión en este dispositivo para probar un fallo definitivo al comparar búsquedas de Google Flights. No se envían datos de diagnóstico y Global Privacy Control bloquea las observaciones de prueba.",
+    comparisonDiagnosticsAllow: "Permitir diagnóstico local",
+    comparisonDiagnosticsOff: "Desactivar el diagnóstico",
+    comparisonDiagnosticsUnavailable: "No se pudo cargar o guardar tu decisión de diagnóstico.",
     historyPromptBenefits:
       "Consulta estimaciones de clase de reserva y mejores sugerencias de países cuando haya datos.",
     historyPromptDisclosure: "Comparte comparaciones de vuelos, clases confirmadas en ITA y datos básicos de uso.",
@@ -159,6 +194,8 @@ const TRANSLATIONS = {
     popupShowPanel: "Mostrar panel",
     popupRunSearch: "Haz una búsqueda para ver las herramientas de MooFlights.",
     popupReloadTab: "Recarga esta pestaña para conectar MooFlights.",
+    quoteTerms: "Condiciones de tarifa",
+    quoteHint: "Elige una tarifa o selecciona una regla completa en inglés y vuelve a abrir MooFlights.",
     popupOpenFlightSearch: "Abre una búsqueda de vuelos para usar MooFlights",
     popupPauseSharing: "Pausar el envío",
     popupPrivacy: "Privacidad",
@@ -211,6 +248,18 @@ const TRANSLATIONS = {
     moreCount: "{count} más",
     options: "Opciones",
     optionsPageTitle: "Opciones de MooFlights",
+    mooAccount: "Cuenta Moo",
+    mooAccountTagline: "Un inicio de sesión opcional para las aplicaciones Moo.",
+    mooAccountLoading: "Comprobando el estado de la cuenta...",
+    mooAccountUnavailable: "Moo Account no está disponible temporalmente. Inténtalo de nuevo.",
+    mooAccountSignedOut:
+      "Inicia sesión para usar preferencias compatibles en las aplicaciones Moo. MooFlights funciona también sin cuenta.",
+    mooAccountSignIn: "Iniciar sesión",
+    mooAccountSigningIn: "Iniciando sesión...",
+    mooAccountSignOut: "Cerrar sesión",
+    mooAccountSigningOut: "Cerrando sesión...",
+    mooAccountPrivacy:
+      "Al iniciar sesión, compartes tu identidad de Moo Account (como nombre y correo electrónico) con esta extensión. No comparte búsquedas de vuelos ni itinerarios, ni activa Community Intelligence.",
     developerBackend: "Backend de desarrollo",
     developerBackendNote:
       "Controles solo para builds de desarrollo que apuntan la extensión a una API local de MooTravel. Es un límite HTTPS/API, no acceso directo a la base de datos.",
@@ -219,6 +268,16 @@ const TRANSLATIONS = {
     historyDetails: "Qué se comparte",
   },
   "zh-Hans": {
+    remoteDiagnosticsTitle: "比价失败报告",
+    remoteDiagnosticsNote:
+      "默认关闭。如果 Google 航班搜索比价失败，将向 app.mooflights.com 发送空信号。MooFlights 在其私有 Sentry 系统中记录固定错误类别，以诊断故障。报告不含行程、网页网址、错误消息或账号数据。全局隐私控制会阻止报告。你可随时在此关闭。",
+    remoteDiagnosticsAllow: "允许发送错误报告",
+    comparisonDiagnosticsTitle: "本地比价诊断",
+    comparisonDiagnosticsNote:
+      "默认关闭。此开发设置仅在此设备保存你的选择，用于测试 Google 航班搜索比价彻底失败的情况。诊断数据不会发送，Global Privacy Control 会阻止生成测试记录。",
+    comparisonDiagnosticsAllow: "允许本地诊断",
+    comparisonDiagnosticsOff: "关闭诊断",
+    comparisonDiagnosticsUnavailable: "无法加载或保存你的诊断选择。",
     historyPromptBenefits: "有历史数据时，可查看舱位代码估算和更好的国家建议。",
     historyPromptDisclosure: "共享航班比价、ITA 确认的舱位代码和基本使用情况。",
     historySaveFailed: "无法保存您的选择，请重试。",
@@ -257,6 +316,8 @@ const TRANSLATIONS = {
     popupShowPanel: "显示面板",
     popupRunSearch: "搜索航班以使用 MooFlights 工具。",
     popupReloadTab: "重新加载此标签页以连接 MooFlights。",
+    quoteTerms: "票价条款",
+    quoteHint: "选择票价，或选中一整条英文行李或退改规则，再打开 MooFlights。",
     popupOpenFlightSearch: "打开航班搜索以使用 MooFlights",
     popupPauseSharing: "暂停分享",
     popupPrivacy: "隐私",
@@ -308,6 +369,17 @@ const TRANSLATIONS = {
     moreCount: "另有 {count} 个",
     options: "选项",
     optionsPageTitle: "MooFlights 选项",
+    mooAccount: "Moo 账户",
+    mooAccountTagline: "一个可选登录，连接各款 Moo 应用。",
+    mooAccountLoading: "正在检查账户状态...",
+    mooAccountUnavailable: "Moo 账户暂时不可用，请重试。",
+    mooAccountSignedOut: "登录后可在 Moo 应用间使用支持的偏好设置。无需账户也可继续使用 MooFlights。",
+    mooAccountSignIn: "登录",
+    mooAccountSigningIn: "正在登录...",
+    mooAccountSignOut: "退出登录",
+    mooAccountSigningOut: "正在退出...",
+    mooAccountPrivacy:
+      "登录会与此扩展共享您的 Moo Account 身份信息（例如姓名和电子邮箱），但不会共享航班搜索或行程，也不会启用 Community Intelligence。",
     developerBackend: "开发后端",
     developerBackendNote:
       "仅开发构建使用的控件，用于将扩展指向本地运行的 MooTravel API。这是 HTTPS/API 边界，不是直接数据库访问。",
@@ -316,6 +388,16 @@ const TRANSLATIONS = {
     historyDetails: "分享哪些数据",
   },
   "zh-Hant": {
+    remoteDiagnosticsTitle: "比價失敗報告",
+    remoteDiagnosticsNote:
+      "預設關閉。如果 Google 航班搜尋比價失敗，將向 app.mooflights.com 傳送空白訊號。MooFlights 在其私人 Sentry 系統中記錄固定錯誤類別，以診斷故障。報告不含行程、網頁網址、錯誤訊息或帳戶資料。全球隱私控制會封鎖報告。你可隨時在此關閉。",
+    remoteDiagnosticsAllow: "允許傳送錯誤報告",
+    comparisonDiagnosticsTitle: "本機比價診斷",
+    comparisonDiagnosticsNote:
+      "預設關閉。這項開發設定只會在此裝置儲存你的選擇，用於測試 Google 航班搜尋比價最終失敗的情況。診斷資料不會傳送，Global Privacy Control 會阻止產生測試紀錄。",
+    comparisonDiagnosticsAllow: "允許本機診斷",
+    comparisonDiagnosticsOff: "關閉診斷",
+    comparisonDiagnosticsUnavailable: "無法載入或儲存你的診斷選擇。",
     historyPromptBenefits: "有歷史資料時，可查看訂位艙等估算和更合適的國家建議。",
     historyPromptDisclosure: "共享航班比價、ITA 確認的訂位艙等和基本使用情況。",
     historySaveFailed: "無法儲存您的選擇，請重試。",
@@ -354,6 +436,8 @@ const TRANSLATIONS = {
     popupShowPanel: "顯示面板",
     popupRunSearch: "搜尋航班以使用 MooFlights 工具。",
     popupReloadTab: "重新載入這個分頁以連接 MooFlights。",
+    quoteTerms: "票價條款",
+    quoteHint: "選擇票價，或選取一整條英文行李或退改規則，再開啟 MooFlights。",
     popupOpenFlightSearch: "開啟航班搜尋以使用 MooFlights",
     popupPauseSharing: "暫停分享",
     popupPrivacy: "隱私",
@@ -405,6 +489,17 @@ const TRANSLATIONS = {
     moreCount: "另有 {count} 個",
     options: "選項",
     optionsPageTitle: "MooFlights 選項",
+    mooAccount: "Moo 帳戶",
+    mooAccountTagline: "一個可選登入，連結各款 Moo 應用程式。",
+    mooAccountLoading: "正在檢查帳戶狀態...",
+    mooAccountUnavailable: "Moo 帳戶暫時無法使用，請再試一次。",
+    mooAccountSignedOut: "登入後可在 Moo 應用程式間使用支援的偏好設定。無需帳戶也可繼續使用 MooFlights。",
+    mooAccountSignIn: "登入",
+    mooAccountSigningIn: "正在登入...",
+    mooAccountSignOut: "登出",
+    mooAccountSigningOut: "正在登出...",
+    mooAccountPrivacy:
+      "登入會與此擴充功能分享您的 Moo Account 身分資訊（例如姓名和電子郵件），但不會分享航班搜尋或行程，也不會啟用 Community Intelligence。",
     developerBackend: "開發後端",
     developerBackendNote:
       "僅開發建置使用的控制項，用於將擴充功能指向本機執行的 MooTravel API。這是 HTTPS/API 邊界，不是直接資料庫存取。",
@@ -413,6 +508,16 @@ const TRANSLATIONS = {
     historyDetails: "分享哪些資料",
   },
   ja: {
+    remoteDiagnosticsTitle: "比較エラーの報告",
+    remoteDiagnosticsNote:
+      "初期設定ではオフです。Google フライトの検索結果の比較に失敗した場合、app.mooflights.com にデータを含まない通知を送信します。MooFlights は障害の診断のため、非公開の Sentry に固定のエラー分類を記録します。旅程、ページの URL、エラーメッセージ、アカウント情報は含まれません。Global Privacy Control が有効な場合は送信しません。ここでいつでもオフにできます。",
+    remoteDiagnosticsAllow: "エラー報告を許可する",
+    comparisonDiagnosticsTitle: "比較機能のローカル診断",
+    comparisonDiagnosticsNote:
+      "既定ではオフです。この開発用設定は、Google フライトの検索結果の比較が最終的に失敗した場合のテストに使用され、選択はこの端末に保存されます。診断データは送信されず、Global Privacy Control が有効な場合はテスト記録も作成されません。",
+    comparisonDiagnosticsAllow: "ローカル診断を許可",
+    comparisonDiagnosticsOff: "診断をオフにする",
+    comparisonDiagnosticsUnavailable: "診断設定を読み込めないか、保存できませんでした。",
     historyPromptBenefits: "履歴データがあれば、予約クラスの推定や、より役立つ国の候補が表示されます。",
     historyPromptDisclosure: "運賃比較、ITAで確認した予約クラス、基本的な利用状況を共有します。",
     historySaveFailed: "設定を保存できませんでした。もう一度お試しください。",
@@ -451,6 +556,8 @@ const TRANSLATIONS = {
     popupShowPanel: "パネルを表示",
     popupRunSearch: "フライトを検索すると MooFlights のツールが表示されます。",
     popupReloadTab: "このタブを再読み込みして MooFlights に接続してください。",
+    quoteTerms: "運賃条件",
+    quoteHint: "運賃を選択するか、英文の手荷物・変更・取消条件を一文選択し、MooFlights を再度開いてください。",
     popupOpenFlightSearch: "MooFlights を使うにはフライト検索を開いてください",
     popupPauseSharing: "共有を一時停止",
     popupPrivacy: "プライバシー",
@@ -503,6 +610,18 @@ const TRANSLATIONS = {
     moreCount: "ほか {count} 件",
     options: "オプション",
     optionsPageTitle: "MooFlights オプション",
+    mooAccount: "Moo アカウント",
+    mooAccountTagline: "Moo アプリ共通の任意サインインです。",
+    mooAccountLoading: "アカウントの状態を確認しています...",
+    mooAccountUnavailable: "Moo アカウントは一時的に利用できません。もう一度お試しください。",
+    mooAccountSignedOut:
+      "サインインすると、対応する設定を Moo アプリ間で利用できます。アカウントなしでも MooFlights は使えます。",
+    mooAccountSignIn: "サインイン",
+    mooAccountSigningIn: "サインイン中...",
+    mooAccountSignOut: "サインアウト",
+    mooAccountSigningOut: "サインアウト中...",
+    mooAccountPrivacy:
+      "サインインすると、Moo Account の本人情報（氏名やメールアドレスなど）がこの拡張機能に共有されます。フライト検索や旅程は共有されず、Community Intelligence も有効になりません。",
     developerBackend: "開発用バックエンド",
     developerBackendNote:
       "ローカルで実行中の MooTravel API に拡張機能を向ける、開発ビルド専用の設定です。これは HTTPS/API の境界であり、データベースへの直接アクセスではありません。",
@@ -511,6 +630,16 @@ const TRANSLATIONS = {
     historyDetails: "共有する情報",
   },
   ko: {
+    remoteDiagnosticsTitle: "비교 오류 보고",
+    remoteDiagnosticsNote:
+      "기본적으로 꺼져 있습니다. Google 항공편 검색 비교에 실패하면 app.mooflights.com으로 데이터가 없는 신호를 보냅니다. MooFlights는 오류를 진단하기 위해 비공개 Sentry에 고정된 오류 분류를 기록합니다. 여행 일정, 페이지 URL, 오류 메시지, 계정 정보는 포함하지 않습니다. Global Privacy Control이 활성화되어 있으면 보내지 않습니다. 여기서 언제든지 끌 수 있습니다.",
+    remoteDiagnosticsAllow: "오류 보고 허용",
+    comparisonDiagnosticsTitle: "로컬 비교 진단",
+    comparisonDiagnosticsNote:
+      "기본적으로 꺼져 있습니다. 이 개발 설정은 Google 항공편 검색 비교가 최종 실패한 경우를 테스트하기 위한 선택을 이 기기에 저장합니다. 진단 데이터는 전송되지 않으며 Global Privacy Control이 활성화되면 테스트 기록이 생성되지 않습니다.",
+    comparisonDiagnosticsAllow: "로컬 진단 허용",
+    comparisonDiagnosticsOff: "진단 끄기",
+    comparisonDiagnosticsUnavailable: "진단 설정을 불러오거나 저장할 수 없습니다.",
     historyPromptBenefits: "기록이 있으면 예약 클래스 추정과 더 나은 국가 추천을 볼 수 있습니다.",
     historyPromptDisclosure: "항공편 가격 비교, ITA에서 확인한 예약 클래스, 기본 사용 정보를 공유합니다.",
     historySaveFailed: "선택을 저장하지 못했습니다. 다시 시도하세요.",
@@ -549,6 +678,8 @@ const TRANSLATIONS = {
     popupShowPanel: "패널 표시",
     popupRunSearch: "항공편을 검색하면 MooFlights 도구가 표시됩니다.",
     popupReloadTab: "이 탭을 새로고침하여 MooFlights를 연결하세요.",
+    quoteTerms: "운임 조건",
+    quoteHint: "운임을 선택하거나 영어 수하물·변경·취소 규정 전체를 선택한 뒤 MooFlights를 다시 여세요.",
     popupOpenFlightSearch: "MooFlights를 사용하려면 항공편 검색을 여세요",
     popupPauseSharing: "공유 일시 중지",
     popupPrivacy: "개인정보",
@@ -601,6 +732,18 @@ const TRANSLATIONS = {
     moreCount: "{count}개 더",
     options: "옵션",
     optionsPageTitle: "MooFlights 옵션",
+    mooAccount: "Moo 계정",
+    mooAccountTagline: "Moo 앱에서 선택적으로 사용하는 하나의 로그인입니다.",
+    mooAccountLoading: "계정 상태를 확인하는 중...",
+    mooAccountUnavailable: "Moo 계정을 일시적으로 사용할 수 없습니다. 다시 시도해 주세요.",
+    mooAccountSignedOut:
+      "로그인하면 지원되는 환경설정을 Moo 앱에서 사용할 수 있습니다. 계정 없이도 MooFlights를 사용할 수 있습니다.",
+    mooAccountSignIn: "로그인",
+    mooAccountSigningIn: "로그인 중...",
+    mooAccountSignOut: "로그아웃",
+    mooAccountSigningOut: "로그아웃 중...",
+    mooAccountPrivacy:
+      "로그인하면 Moo Account 신원 정보(이름, 이메일 주소 등)가 이 확장 프로그램과 공유됩니다. 항공편 검색이나 여정은 공유되지 않으며 Community Intelligence가 활성화되지 않습니다.",
     developerBackend: "개발 백엔드",
     developerBackendNote:
       "로컬에서 실행 중인 MooTravel API를 확장 프로그램에 연결하기 위한 개발 빌드 전용 설정입니다. 이는 HTTPS/API 경계이며 직접 데이터베이스 액세스가 아닙니다.",

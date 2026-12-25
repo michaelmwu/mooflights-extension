@@ -22,6 +22,7 @@ import {
   isAllGoogleFlightsCountryCodes,
 } from "../shared/googleFlightsCountries";
 import { createTranslator, htmlLang, LANGUAGE_OPTIONS } from "../shared/i18n";
+import { MooAccountPanel } from "../shared/MooAccountPanel";
 import {
   type MileageProgramOption,
   mileageProgramTierOptions,
@@ -29,8 +30,16 @@ import {
 } from "../shared/mileageEarnings";
 import { ALWAYS_SHOWN_PROVIDER_IDS, LOCAL_PROVIDERS, providerConfidence } from "../shared/providers";
 import { DEFAULT_SETTINGS, loadSettings, mergeSettings, SETTINGS_KEY, saveSettings } from "../shared/storage";
+import {
+  MOOFLIGHTS_INSTALL_URL,
+  MOOFLIGHTS_SITE_URL,
+  MOOFLIGHTS_SOURCE_URL,
+  TRAVEL_WITH_MOO_PROPERTIES,
+  TRAVEL_WITH_MOO_URL,
+} from "../shared/travelWithMoo";
 import type { AirportFilters, ExtensionSettings } from "../shared/types";
 import { CommunityIcon } from "../ui/CommunityIcon";
+import { ComparisonDiagnosticsControl } from "./ComparisonDiagnosticsControl";
 import "./options.css";
 import "../ui/communityConsent.css";
 
@@ -46,6 +55,7 @@ function Options(): React.ReactElement {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [nativeDataConsent, setNativeDataConsent] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const t = useMemo(() => createTranslator(settings.language), [settings.language]);
   const airportAreas = useMemo(() => airportAreaOptions(settings.language), [settings.language]);
   const googleFlightsCountries = useMemo(
@@ -61,13 +71,17 @@ function Options(): React.ReactElement {
   );
 
   useEffect(() => {
-    void Promise.all([loadSettings(), supportsNativeDataConsent()]).then(([next, nativeConsent]) => {
-      setNativeDataConsent(nativeConsent);
-      latestSettings.current = next;
-      setSettings(next);
-      setHistoryUrl(next.communityHistory.baseUrl || DEFAULT_HISTORY_API_ORIGIN);
-      setHistoryLoaded(true);
-    });
+    void Promise.all([loadSettings(), supportsNativeDataConsent()]).then(
+      ([next, nativeConsent]) => {
+        setNativeDataConsent(nativeConsent);
+        latestSettings.current = next;
+        setSettings(next);
+        setHistoryUrl(next.communityHistory.baseUrl || DEFAULT_HISTORY_API_ORIGIN);
+        setHistoryLoaded(true);
+        setSettingsLoaded(true);
+      },
+      () => setSettingsLoaded(true),
+    );
   }, []);
 
   useEffect(() => {
@@ -270,7 +284,7 @@ function Options(): React.ReactElement {
   const hiddenProviders = configurableProviders.filter((provider) => settings.hiddenProviderIds.includes(provider.id));
 
   return (
-    <main>
+    <main inert={!settingsLoaded} aria-busy={!settingsLoaded}>
       <header>
         <div className="title">
           <img src={chrome.runtime.getURL("assets/extension-icons/icon-48.png")} alt="" width="48" height="48" />
@@ -282,6 +296,7 @@ function Options(): React.ReactElement {
         <span>{saved ? t("saved") : " "}</span>
       </header>
 
+      <MooAccountPanel t={t} />
       <section className="community-card" aria-labelledby="community-heading">
         <div className="community-heading">
           <CommunityIcon />
@@ -302,6 +317,7 @@ function Options(): React.ReactElement {
           />
         </label>
         <p className="community-optional">{t("historyOptional")}</p>
+        <ComparisonDiagnosticsControl t={t} remote />
         <div className="community-footer">
           <a
             href="https://github.com/michaelmwu/mooflights-extension/blob/main/PRIVACY.md"
@@ -688,6 +704,56 @@ function Options(): React.ReactElement {
           persist={persist}
         />
       ) : null}
+
+      <section className="travel-directory" aria-labelledby="travel-with-moo-heading">
+        <div className="travel-directory-heading">
+          <div>
+            <h2 id="travel-with-moo-heading">
+              Travel With Moo<span aria-hidden="true">.</span>
+            </h2>
+            <p>Flight tools, travel writing, city guides, and fare deals from across the Travel With Moo family.</p>
+          </div>
+          <a href={TRAVEL_WITH_MOO_URL} target="_blank" rel="noreferrer">
+            Travel With Moo ↗
+          </a>
+        </div>
+
+        <h3 className="travel-directory-group">Flight tools</h3>
+        <article className="travel-directory-featured">
+          <img src={chrome.runtime.getURL("assets/extension-icons/icon-64.png")} alt="" width="52" height="52" />
+          <div>
+            <h4>MooFlights browser extension</h4>
+            <p className="travel-directory-author">By Mu Travel LLC</p>
+            <p>Compare flight prices across markets and estimate mileage earnings as you search.</p>
+            <div className="travel-directory-links">
+              <a href={MOOFLIGHTS_INSTALL_URL} target="_blank" rel="noreferrer">
+                Install from the Chrome Web Store ↗
+              </a>
+              <a href={`${MOOFLIGHTS_SITE_URL}#features`} target="_blank" rel="noreferrer">
+                Explore MooFlights features ↗
+              </a>
+              <a href={MOOFLIGHTS_SOURCE_URL} target="_blank" rel="noreferrer">
+                Public source ↗
+              </a>
+            </div>
+          </div>
+        </article>
+
+        <h3 className="travel-directory-group">Travel writing, guides, and deals</h3>
+        <ul className="travel-directory-grid">
+          {TRAVEL_WITH_MOO_PROPERTIES.map((property) => (
+            <li key={property.name}>
+              <a className="travel-directory-card" href={property.url} target="_blank" rel="noreferrer">
+                <span className="travel-directory-arrow" aria-hidden="true">
+                  ↗
+                </span>
+                <h4>{property.name}</h4>
+                <p>{property.description}</p>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <footer className="legal-footer">Copyright (c) 2026 Mu Travel LLC.</footer>
     </main>
