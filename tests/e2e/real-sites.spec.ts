@@ -26,7 +26,7 @@ test.describe("local real-site smoke tests", () => {
 
     const panel = page.locator("#mooflights-google-flights-panel");
     await expect(panel).toBeAttached({ timeout: 30_000 });
-    await expect(panel.getByText("Compare country pricing")).toBeVisible();
+    await expect(panel.getByRole("link", { name: "Search Skyscanner" })).toBeVisible();
   });
 
   test("runs the Google Flights country compare tab flow", async ({ context, extensionServiceWorker, page }) => {
@@ -43,18 +43,23 @@ test.describe("local real-site smoke tests", () => {
 
     const panel = page.locator("#mooflights-google-flights-panel");
     await expect(panel).toBeAttached({ timeout: 30_000 });
-    await expect(panel.getByRole("button", { name: "Compare (3)" })).toBeEnabled();
+    const insight = page.locator("#mooflights-booking-insight");
+    const compare = insight.getByRole("button", { name: "Compare", exact: true });
+    await expect(compare).toBeEnabled();
 
     const comparisonTabsPromise = Promise.all(["CA", "ZA"].map((country) => waitForComparisonTab(context, country)));
 
-    await panel.getByRole("button", { name: "Compare (3)" }).click();
+    await compare.click();
 
     const comparisonTabs = await comparisonTabsPromise;
     expect(comparisonTabs.map((comparisonPage) => new URL(comparisonPage.url()).searchParams.get("gl")).sort()).toEqual(
       ["CA", "ZA"],
     );
-    await expect(panel.getByText("Canada", { exact: true })).toBeVisible({ timeout: 45_000 });
-    await expect(panel.getByText("South Africa", { exact: true })).toBeVisible({ timeout: 45_000 });
+    await expect(compare).toBeVisible({ timeout: 45_000 });
+    const more = insight.locator(".more > summary");
+    if (await more.isVisible()) await more.click();
+    await expect(insight.getByText("Canada", { exact: true })).toBeVisible({ timeout: 45_000 });
+    await expect(insight.getByText("South Africa", { exact: true })).toBeVisible({ timeout: 45_000 });
   });
 });
 
