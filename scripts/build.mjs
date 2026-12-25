@@ -3,15 +3,23 @@ import { copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { promisify } from "node:util";
 import esbuild from "esbuild";
+import { authIssuerHostPermission, resolveAuthBuildConfig } from "./auth-build-config.mjs";
 import { browserTarget } from "./browser-target.mjs";
 
 const execFileAsync = promisify(execFile);
 const root = process.cwd();
 const watch = process.argv.includes("--watch");
+const writeMetafiles = process.argv.includes("--metafile");
 const browser = browserTarget();
 const stableDist = process.argv.includes("--stable-dist") || process.env.MOOFLIGHTS_STABLE_EXTENSION_DIST === "1";
 const dist = await distPath();
 const devBuild = watch || process.argv.includes("--dev") || process.env.MOOFLIGHTS_DEV_BUILD === "1";
+const accountAuth = resolveAuthBuildConfig(process.env, { devBuild });
+const accountAuthJson = JSON.stringify(accountAuth).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
+
+if (process.argv.includes("--sentry-store-preview")) {
+  throw new Error("The Sentry store preview was retired. Build the first-party diagnostics release instead.");
+}
 
 const entries = [
   {
@@ -70,9 +78,16 @@ async function buildEntry(entry) {
     minify: !devBuild,
     target: browser === "firefox" ? "firefox107" : "chrome114",
     legalComments: "linked",
+    ...(browser === "firefox" && entry.outfile === "background/serviceWorker.js"
+      ? { banner: { js: `// MooFlights account build config: ${accountAuthJson}` } }
+      : {}),
     define: {
       "process.env.NODE_ENV": JSON.stringify(devBuild ? "development" : "production"),
       __MOOFLIGHTS_DEV_BUILD__: JSON.stringify(devBuild),
+      __MOOFLIGHTS_AUTH_ENABLED__: JSON.stringify(accountAuth.enabled),
+      __MOOFLIGHTS_AUTH_ISSUER__: JSON.stringify(accountAuth.issuer),
+      __MOOFLIGHTS_AUTH_CLIENT_ID__: JSON.stringify(accountAuth.clientId),
+      __MOOFLIGHTS_AUTH_AUDIENCE__: JSON.stringify(accountAuth.audience),
     },
   };
 }
@@ -124,8 +139,10 @@ function applyBrowserManifest(manifest) {
   const skyscannerWebAccessibleMatches = skyscannerTransportMatches.map(skyscannerWebAccessibleMatch);
   addSkyscannerMatchesToGeneratedManifest(manifest, skyscannerTransportMatches);
 
+  const issuerHostPermission = authIssuerHostPermission(accountAuth);
   const hostPermissions = unique([
     ...(manifest.host_permissions || []),
+    ...(issuerHostPermission ? [issuerHostPermission] : []),
     ...(devBuild ? ["http://localhost/*", "http://127.0.0.1/*"] : []),
   ]);
   const webAccessibleResources = [
@@ -160,6 +177,11 @@ function applyBrowserManifest(manifest) {
   ];
 
   manifest.host_permissions = hostPermissions;
+  manifest.permissions = unique([...(manifest.permissions || []), ...(accountAuth.enabled ? ["identity"] : [])]);
+  manifest.optional_host_permissions = unique([
+    ...(manifest.optional_host_permissions || []),
+    ...(devBuild ? ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"] : []),
+  ]);
   manifest.web_accessible_resources = webAccessibleResources;
 
   if (browser !== "firefox") return;
@@ -178,6 +200,8 @@ function applyBrowserManifest(manifest) {
   };
   manifest.permissions = Array.from(new Set([...(manifest.permissions || []), "tabs", ...hostPermissions]));
   delete manifest.host_permissions;
+  manifest.optional_permissions = manifest.optional_host_permissions || [];
+  delete manifest.optional_host_permissions;
   manifest.web_accessible_resources = Array.from(
     new Set(webAccessibleResources.flatMap((entry) => entry.resources || [])),
   );
@@ -186,8 +210,14 @@ function applyBrowserManifest(manifest) {
       id: "extension@mooflights.com",
       data_collection_permissions: {
         required: ["none"],
+        optional: [
+          "websiteContent",
+          "searchTerms",
+          "technicalAndInteraction",
+          ...(accountAuth.enabled ? ["authenticationInfo", "personallyIdentifyingInfo"] : []),
+        ],
       },
-      strict_min_version: "107.0",
+      strict_min_version: accountAuth.enabled ? "140.0" : "107.0",
     },
   };
 }
@@ -264,7 +294,13 @@ if (watch) {
     `Watching ${browser} extension sources in dev-build mode. Load or reload the unpacked extension from ${dist}.`,
   );
 } else {
-  await Promise.all(entries.map(async (entry) => esbuild.build(await buildEntry(entry))));
+  await Promise.all(
+    entries.map(async (entry) => {
+      const result = await esbuild.build({ ...(await buildEntry(entry)), metafile: writeMetafiles });
+      if (writeMetafiles)
+        await writeFile(resolve(dist, `${entry.outfile}.meta.json`), `${JSON.stringify(result.metafile, null, 2)}\n`);
+    }),
+  );
   await copyStaticFiles();
   console.log(`Wrote ${browser} extension build to ${dist}`);
 }

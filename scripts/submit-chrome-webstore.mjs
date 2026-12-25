@@ -10,22 +10,32 @@ const publishType = stringArg("publish-type", process.env.CHROME_WEBSTORE_PUBLIS
 const allowWarnings = booleanArg("allow-warnings", false);
 const blockOnWarnings = !allowWarnings && process.env.CHROME_WEBSTORE_BLOCK_ON_WARNINGS !== "0";
 const skipReview = booleanArg("skip-review", process.env.CHROME_WEBSTORE_SKIP_REVIEW === "1");
-const artifactPath = resolve(root, optionArg("artifact") || (await detectZipArtifact()));
-const artifact = await stat(artifactPath);
-
-if (!artifact.isFile()) throw new Error(`Chrome Web Store artifact is not a file: ${artifactPath}`);
-if (!artifactPath.endsWith(".zip")) throw new Error(`Chrome Web Store artifact must be a .zip file: ${artifactPath}`);
-
-const config = {
+const providedAccessToken = process.env.CHROME_WEBSTORE_ACCESS_TOKEN?.trim();
+const oauthConfig = {
   CHROME_WEBSTORE_CLIENT_ID: process.env.CHROME_WEBSTORE_CLIENT_ID || "",
   CHROME_WEBSTORE_CLIENT_SECRET: process.env.CHROME_WEBSTORE_CLIENT_SECRET || "",
   CHROME_WEBSTORE_REFRESH_TOKEN: process.env.CHROME_WEBSTORE_REFRESH_TOKEN || "",
+};
+const itemConfig = {
   CHROME_WEBSTORE_PUBLISHER_ID: process.env.CHROME_WEBSTORE_PUBLISHER_ID || "",
   CHROME_WEBSTORE_EXTENSION_ID: process.env.CHROME_WEBSTORE_EXTENSION_ID || "",
 };
-const missing = Object.entries(config)
-  .filter(([, value]) => !value)
-  .map(([key]) => key);
+const itemName = `publishers/${itemConfig.CHROME_WEBSTORE_PUBLISHER_ID}/items/${itemConfig.CHROME_WEBSTORE_EXTENSION_ID}`;
+
+if (booleanArg("status-only", false)) {
+  const status = await fetchStatus(await getToken(), itemName, "item status");
+  if (status.itemId !== itemConfig.CHROME_WEBSTORE_EXTENSION_ID) {
+    throw new Error("Chrome Web Store status response did not match the configured extension ID.");
+  }
+  const published = status.publishedItemRevisionStatus?.distributionChannels?.[0]?.crxVersion;
+  console.log(`Chrome Web Store access verified${published ? ` (published version ${published})` : ""}.`);
+  process.exit(0);
+}
+
+const artifactPath = resolve(root, optionArg("artifact") || (await detectZipArtifact()));
+const artifact = await stat(artifactPath);
+if (!artifact.isFile()) throw new Error(`Chrome Web Store artifact is not a file: ${artifactPath}`);
+if (!artifactPath.endsWith(".zip")) throw new Error(`Chrome Web Store artifact must be a .zip file: ${artifactPath}`);
 
 if (!["DEFAULT_PUBLISH", "STAGED_PUBLISH"].includes(publishType)) {
   throw new Error(`Unsupported publish type "${publishType}". Use DEFAULT_PUBLISH or STAGED_PUBLISH.`);
@@ -40,21 +50,16 @@ const publishPayload = {
 if (dryRun) {
   console.log(`Chrome Web Store dry run: ${basename(artifactPath)} (${artifact.size} bytes)`);
   console.log(
-    `Would upload to item: ${config.CHROME_WEBSTORE_PUBLISHER_ID || "<CHROME_WEBSTORE_PUBLISHER_ID>"}/${config.CHROME_WEBSTORE_EXTENSION_ID || "<CHROME_WEBSTORE_EXTENSION_ID>"}`,
+    `Would upload to item: ${itemConfig.CHROME_WEBSTORE_PUBLISHER_ID || "<CHROME_WEBSTORE_PUBLISHER_ID>"}/${itemConfig.CHROME_WEBSTORE_EXTENSION_ID || "<CHROME_WEBSTORE_EXTENSION_ID>"}`,
   );
   console.log(
     uploadOnly ? "Would stop after upload." : `Would publish with payload: ${JSON.stringify(publishPayload)}`,
   );
-  if (missing.length > 0) console.log(`Missing live-submit env vars: ${missing.join(", ")}`);
+
   process.exit(0);
 }
 
-if (missing.length > 0) {
-  throw new Error(`Missing Chrome Web Store env vars: ${missing.join(", ")}`);
-}
-
-const itemName = `publishers/${config.CHROME_WEBSTORE_PUBLISHER_ID}/items/${config.CHROME_WEBSTORE_EXTENSION_ID}`;
-const token = await accessToken(config);
+const token = await getToken();
 const upload = await uploadZip(token, itemName, artifactPath);
 const uploadState = upload.uploadState || "UPLOAD_STATE_UNSPECIFIED";
 console.log(`Chrome Web Store upload state: ${uploadState}${upload.crxVersion ? ` (${upload.crxVersion})` : ""}`);
@@ -81,16 +86,25 @@ if (publish.warningInfo?.warnings?.length) {
   console.log(`Chrome Web Store warnings: ${JSON.stringify(publish.warningInfo.warnings)}`);
 }
 
-async function accessToken(config) {
+async function getToken() {
+  const missing = Object.entries({ ...itemConfig, ...(providedAccessToken ? {} : oauthConfig) })
+    .filter(([, value]) => !value)
+    .map(([key]) => key);
+  if (missing.length > 0) {
+    const authHint = providedAccessToken ? "" : " Supply CHROME_WEBSTORE_ACCESS_TOKEN or all three OAuth settings.";
+    throw new Error(`Missing Chrome Web Store env vars: ${missing.join(", ")}.${authHint}`);
+  }
+  if (providedAccessToken) return providedAccessToken;
+
   const response = await fetchJson(
     "https://oauth2.googleapis.com/token",
     {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
-        client_id: config.CHROME_WEBSTORE_CLIENT_ID,
-        client_secret: config.CHROME_WEBSTORE_CLIENT_SECRET,
-        refresh_token: config.CHROME_WEBSTORE_REFRESH_TOKEN,
+        client_id: oauthConfig.CHROME_WEBSTORE_CLIENT_ID,
+        client_secret: oauthConfig.CHROME_WEBSTORE_CLIENT_SECRET,
+        refresh_token: oauthConfig.CHROME_WEBSTORE_REFRESH_TOKEN,
         grant_type: "refresh_token",
       }),
     },
@@ -119,14 +133,7 @@ async function uploadZip(token, itemName, path) {
 async function waitForUpload(token, itemName) {
   for (let attempt = 1; attempt <= 12; attempt += 1) {
     await sleep(10_000);
-    const status = await fetchJson(
-      `https://chromewebstore.googleapis.com/v2/${itemName}:fetchStatus`,
-      {
-        method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
-      },
-      "upload status",
-    );
+    const status = await fetchStatus(token, itemName, "upload status");
     const uploadState = status.lastAsyncUploadState || "UPLOAD_STATE_UNSPECIFIED";
     console.log(`Chrome Web Store async upload state ${attempt}/12: ${uploadState}`);
     if (uploadState === "SUCCEEDED") return;
@@ -135,6 +142,14 @@ async function waitForUpload(token, itemName) {
     }
   }
   throw new Error("Chrome Web Store async upload did not finish within 120 seconds.");
+}
+
+async function fetchStatus(token, itemName, label) {
+  return fetchJson(
+    `https://chromewebstore.googleapis.com/v2/${itemName}:fetchStatus`,
+    { method: "GET", headers: { Authorization: `Bearer ${token}` } },
+    label,
+  );
 }
 
 async function postJson(url, token, payload, label) {
