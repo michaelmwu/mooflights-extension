@@ -1,3 +1,4 @@
+import { CardRewardsSettings } from "./CardRewardsSettings";
 import "../shared/firefoxChromeCompat";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -482,6 +483,7 @@ function Options(): React.ReactElement {
         </div>
       </section>
 
+      <CardRewardsSettings />
       <section>
         <h2>{t("itaMatrix")}</h2>
 

@@ -599,3 +599,99 @@ button.secondary {
     display: grid;
   }
 }
+
+.reward-settings fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.reward-settings .reward-rule,
+.airline-rule {
+  margin: 18px 0;
+}
+.reward-rule legend {
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.reward-fields {
+  display: grid;
+  grid-template-columns: minmax(255px, 2fr) repeat(3, minmax(115px, 1fr)) auto;
+  gap: 8px;
+}
+.reward-fields.advanced {
+  margin-top: 8px;
+  grid-template-columns: minmax(255px, 2fr) 1fr 1fr 1fr auto;
+}
+.reward-fields label,
+.airline-rule label {
+  min-width: 0;
+  color: #475569;
+  font-size: 13px;
+}
+.reward-fields input,
+.reward-fields select,
+.airline-rule input {
+  min-width: 0;
+  width: 100%;
+  color: #162033;
+  background: white;
+}
+.reward-note,
+.reward-save,
+.airline-rule > div:first-child {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.reward-note {
+  font-size: 13px;
+  color: #475569;
+  margin-top: 8px;
+}
+.reward-note strong {
+  color: #08734d;
+}
+.airline-rule,
+.reward-save {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 16px;
+}
+.reward-save {
+  margin-top: 16px;
+  color: #475569;
+  font-size: 13px;
+}
+.reward-save button {
+  font: inherit;
+  font-weight: 600;
+  background: #1759b6;
+  border: 0;
+  border-radius: 6px;
+  color: white;
+  padding: 10px 15px;
+  cursor: pointer;
+}
+.reward-save button:disabled {
+  background: #e2e8f0;
+  color: #475569;
+  cursor: default;
+}
+@media (max-width: 820px) {
+  .reward-fields,
+  .reward-fields.advanced {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .reward-fields label:first-child {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 580px) {
+  .reward-fields,
+  .reward-fields.advanced {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

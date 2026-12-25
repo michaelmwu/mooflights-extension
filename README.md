@@ -26,6 +26,18 @@ On a Trip.com flights page, open the MooFlights toolbar popup after choosing a f
 
 ![MooFlights Google Flights country comparison panel](./docs/assets/google-flights-country-comparison.png)
 
+### Compare card rewards
+
+In **Options → Credit card rewards**, enable estimates and save a rule for airline direct bookings and one for online travel agencies. Choose a US card preset or enter a rate and your own point value in US cents. Presets copy example settings. Check issuer terms for eligibility and caps. MooFlights estimates from the seller type, so the merchant that charges your card can affect actual earnings.
+
+Use **Customize** for a label, a different spending amount or currency. **Add airline override** applies a rule only to matching direct sellers. For example, enter ANA, choose Miles, then set 4.5 per 100 JPY and your value per mile. This is an illustrative rate. Settings stay local.
+
+![Card reward rules and an ANA override](./docs/assets/card-reward-rules.png)
+
+Expand a country on the Google Flights booking page to compare sellers. Cash price is the default sort. **Cost after rewards** ranks by quoted price minus estimated reward value, rounded to the fare currency. The break-even price is the direct fare that matches the agency’s estimated cost. If a required exchange rate is unavailable, cash prices still work.
+
+![Direct and agency fares after card rewards](./docs/assets/card-reward-comparison.png)
+
 ## ITA Matrix Mileage Earnings
 
 On ITA Matrix itinerary pages, the extension estimates mileage earning from the captured booking class, fare, and local earning snapshot. Revenue-based programs can use FX estimates when ITA prices the fare in a non-USD currency.

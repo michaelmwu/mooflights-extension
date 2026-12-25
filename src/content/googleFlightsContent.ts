@@ -1,6 +1,9 @@
+import { DEFAULT_REWARDS, REWARDS_KEY, rewardRule, validRewards } from "../shared/cardRewards";
+import { loadUsdCurrencyRates } from "../shared/currencyRates";
 import type { AgencyPolicy } from "../shared/otaPolicies";
 import { globalPrivacyControl } from "../shared/privacy";
 import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
+import { rewardDetail, rewardMarkets, money as rewardMoney } from "./rewardComparison";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
 import { boundedDebounce } from "../shared/boundedDebounce";
@@ -165,6 +168,16 @@ const COUNTRY_OPTIONS_BY_LANGUAGE = new Map<AppLanguage, ReturnType<typeof googl
 let comparisonWorker = new URLSearchParams(window.location.hash.slice(1)).has("mooFlightsComparisonWorker");
 let historyEnabled = false;
 let farePreviewSettings = DEFAULT_SETTINGS;
+let cardRewards = DEFAULT_REWARDS;
+let rewardRates: Record<string, number> = {};
+let requestedRewardRates = false;
+let sortByRewardCost = false;
+
+function applyRewards(value: unknown) {
+  cardRewards = validRewards(value) ? value : DEFAULT_REWARDS;
+  if (!cardRewards.enabled) sortByRewardCost = false;
+}
+
 let historyGeneration = 0;
 let fareEstimatePage = "";
 const farePageQueries = new Set<string>();
@@ -804,6 +817,17 @@ async function init(): Promise<void> {
     applyGoogleFlightsCountryInput(readSessionGoogleFlightsCountrySelection() || DEFAULT_GOOGLE_FLIGHTS_COUNTRY_CODES);
   }
   chrome.storage?.onChanged?.addListener(onSettingsChanged);
+  if (!isCurrentSkyscannerPage()) {
+    void chrome.storage.local
+      .get(REWARDS_KEY)
+      .then((stored) => {
+        applyRewards(stored[REWARDS_KEY]);
+        if (cardRewards.enabled) scheduleRender();
+      })
+      .catch(() => {
+        /* Local rewards are optional. */
+      });
+  }
   scheduleRender();
   installObserver();
   requestLatestSkyscannerSearchCapture();
@@ -811,6 +835,10 @@ async function init(): Promise<void> {
 
 function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>, areaName: string): void {
   if (areaName !== "local") return;
+  if (changes[REWARDS_KEY]) {
+    applyRewards(changes[REWARDS_KEY].newValue);
+    scheduleRender();
+  }
   if (changes[SEARCH_COMPARISON_CACHE_STORAGE_KEY]) checkedSearchCache.clear();
   if (!changes[SETTINGS_KEY]) {
     if (
@@ -1603,16 +1631,39 @@ function renderInlineBookingComparison(): void {
         live.set(key, live.has(key) ? [] : ticketDisclosures(visibleFareStatements(row)));
       }
       // A live disclosure is useful even before the first country comparison.
-      const results = state.results.length
-        ? state.results
-        : [...live.values()].some((terms) => terms.length)
-          ? [parseCurrentBookingPage()]
-          : [];
-      const ranked = [...results].sort(compareCountryResultDisplayOrder);
+      const source = [...state.results];
+      const hasLiveContent = (cardRewards.enabled && live.size > 0) || [...live.values()].some((terms) => terms.length);
+      if (
+        (!source.length && hasLiveContent) ||
+        (source.length && isRealCountryCode(local) && !source.some((r) => r.country === local))
+      ) {
+        source.push(parseCurrentBookingPage());
+      }
+      if (
+        cardRewards.enabled &&
+        !requestedRewardRates &&
+        source.some((r) =>
+          r.options.some((o) => {
+            const rule = rewardRule(cardRewards, o);
+            return rule.unit !== "cash" && (o.currency !== "USD" || rule.currency !== "USD");
+          }),
+        )
+      ) {
+        requestedRewardRates = true;
+        void loadUsdCurrencyRates().then((data) => {
+          rewardRates = data?.rates ?? {};
+          scheduleRender();
+        });
+      }
+      const rewards =
+        cardRewards.enabled && source.length ? rewardMarkets(source, cardRewards, rewardRates, sortByRewardCost) : null;
+      const compare = (a: CountryResult, b: CountryResult) =>
+        rewards?.effective
+          ? rewards.score(a) - rewards.score(b) || compareCountryResultDisplayOrder(a, b)
+          : compareCountryResultDisplayOrder(a, b);
+      const ranked = (rewards?.display ?? source).sort(compare);
       const currentMarket =
-        ranked.length && isRealCountryCode(local)
-          ? (ranked.find((result) => result.country === local) ?? parseCurrentBookingPage())
-          : null;
+        ranked.length && isRealCountryCode(local) ? ranked.find((result) => result.country === local) : null;
       const ordered = currentMarket ? [currentMarket, ...ranked.filter((r) => r.country !== local)] : ranked;
       const priced = ordered.flatMap((result) => (result.cheapest ? [result.cheapest] : []));
       const currency = normalizeGoogleFlightsCurrency(priced[0]?.currency ?? "");
@@ -1620,19 +1671,22 @@ function renderInlineBookingComparison(): void {
         priced.length > 1 &&
         currency &&
         priced.every((offer) => normalizeGoogleFlightsCurrency(offer.currency) === currency);
-      const minimum = comparable ? Math.min(...priced.map((offer) => offer.price)) : null;
-      const highlight = minimum !== null && priced.some((offer) => offer.price > minimum);
+      const score = (result: CountryResult) => rewards?.score(result) ?? result.cheapest?.price ?? Infinity;
+      const minimum = comparable ? Math.min(...ordered.map(score)) : null;
+      const highlight = minimum !== null && ordered.some((r) => r.cheapest && score(r) > minimum);
       const firstPrice = ordered[0]?.cheapest;
       const samePrice =
+        !rewards &&
         !state.comparing &&
         ordered.length > 1 &&
         firstPrice &&
         normalizeGoogleFlightsCurrency(firstPrice.currency) &&
         ordered.every((r) => r.cheapest?.price === firstPrice.price && r.cheapest.currency === firstPrice.currency);
       const visibleCount = samePrice ? Number(Boolean(currentMarket)) : 3;
-      const visible = ordered.slice(0, visibleCount).sort(compareCountryResultDisplayOrder);
+      const visible = ordered.slice(0, visibleCount).sort(compare);
       const markets = [...visible, ...ordered.slice(visibleCount)].map((result) => {
         const best = result.cheapest;
+        const market = rewards?.byCountry.get(result.country);
         const offers = result.options
           .map((option) => {
             const name = escapeHtml(option.provider);
@@ -1644,24 +1698,30 @@ function renderInlineBookingComparison(): void {
             const disclosure = terms?.length
               ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`
               : "";
-            return `<div class="offer"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${disclosure}</div>`;
+            return `<div class="offer"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${market ? rewardDetail(option, market.estimates.get(option), escapeHtml) : ""}${disclosure}</div>`;
           })
           .join("");
         const countryLink = /^https?:\/\//i.test(result.url) ? escapeHtml(result.url) : "";
         const countryLabel = escapeHtml(translate("openCountryPage"));
-        const lowest = highlight && best?.price === minimum;
-        const lowestHint = lowest ? escapeHtml(translate("lowestCompared")) : "";
+        const lowest = highlight && score(result) === minimum;
+        const lowestHint = lowest
+          ? rewards?.effective
+            ? "Lowest estimated cost after rewards"
+            : escapeHtml(translate("lowestCompared"))
+          : "";
         const country = escapeHtml(panelCountryDisplayName(result.country));
         const current =
           result.country === local && isRealCountryCode(local)
             ? `<span class="current-market">${escapeHtml(translate("current"))}</span>`
             : "";
-        const cells = `<span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span class="country-name">${country}</span>${current}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b class="market-price${lowest ? " lowest" : ""}">${escapeHtml(best?.priceText || "—")}</b>`;
+        const net = best ? market?.estimates.get(best) : null;
+        const netLabel = net && best ? `≈${rewardMoney(net.cost, best.currency)} after rewards` : "";
+        const cells = `<span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span class="country-name">${country}</span>${current}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b class="market-price${lowest ? " lowest" : ""}">${escapeHtml(best?.priceText || "—")}${netLabel ? `<small class="net-price">${netLabel}</small>` : ""}</b>`;
         const marketRow = countryLink
-          ? `<a class="market-row" href="${countryLink}" target="_blank" rel="noopener noreferrer" title="${countryLabel} · ${country}" aria-label="${countryLabel} · ${country}${best ? ` · ${escapeHtml(best.provider)} · ${escapeHtml(best.priceText)}` : ""}" ${lowest ? `aria-description="${lowestHint}"` : ""}>${cells}</a>`
+          ? `<a class="market-row" href="${countryLink}" target="_blank" rel="noopener noreferrer" title="${countryLabel} · ${country}" aria-label="${countryLabel} · ${country}${best ? ` · ${escapeHtml(best.provider)} · ${escapeHtml(best.priceText)}` : ""}${netLabel ? ` · ${netLabel}` : ""}" ${lowest ? `aria-description="${lowestHint}"` : ""}>${cells}</a>`
           : `<span class="market-row">${cells}</span>`;
         return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary aria-label="${escapeHtml(translate("sellerDetails"))} · ${country}"><span class="market-toggle" aria-hidden="true"></span>${marketRow}</summary>
-          <div class="offer-list">${offers}</div></details>`;
+          ${rewards?.summary(result, escapeHtml) ?? ""}<div class="offer-list">${offers}</div></details>`;
       });
       const more =
         markets.length > visibleCount
@@ -1669,13 +1729,23 @@ function renderInlineBookingComparison(): void {
           : "";
       return {
         controls: editor + action,
-        results: escapeHtml(state.error) + renderComparisonNotice() + markets.slice(0, visibleCount).join("") + more,
+        results:
+          escapeHtml(state.error) +
+          renderComparisonNotice() +
+          (rewards?.controls ?? "") +
+          markets.slice(0, visibleCount).join("") +
+          more,
       };
     },
     (root) => {
       installPanelDelegates(root);
       root.addEventListener("change", (event) => {
         const input = event.target;
+        if (input instanceof HTMLSelectElement && input.dataset.role === "reward-sort") {
+          sortByRewardCost = input.value === "cost";
+          renderInlineBookingComparison();
+          root.querySelector<HTMLSelectElement>('[data-role="reward-sort"]')?.focus({ preventScroll: true });
+        }
         if (input instanceof HTMLSelectElement && input.dataset.role === "inline-country")
           addGoogleFlightsCountries([input.value], false);
       });
