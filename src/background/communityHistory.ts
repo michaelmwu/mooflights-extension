@@ -10,6 +10,7 @@ import {
 } from "../shared/communityHistory";
 import { hasCommunityPermission } from "../shared/communityPermissions";
 import { COMMUNITY_CONSENT_VERSION, historyBaseUrl, loadCommunitySettings } from "../shared/communitySettings";
+import { globalPrivacyControl } from "../shared/privacy";
 
 const SESSION_KEY = "mooFlightsHistoryContributorSessions";
 const controllers = new Set<AbortController>();
@@ -42,6 +43,7 @@ chrome.permissions.onRemoved?.addListener(() => {
 
 async function configuredUrl(purpose: "history" | "analytics" | "consent" = "history"): Promise<RequestContext | null> {
   const generation = consentGeneration;
+  if (purpose === "analytics" && globalPrivacyControl()) return null;
   const { communityHistory } = await loadCommunitySettings();
   if (purpose !== "consent" && !communityHistory.enabled) return null;
   const url = historyBaseUrl(communityHistory.baseUrl);
@@ -61,7 +63,8 @@ async function request(
   body?: unknown,
   token?: string,
 ): Promise<unknown> {
-  if (context.generation !== consentGeneration) throw new Error("Sharing settings changed.");
+  if (context.generation !== consentGeneration || (path === "usage-events" && globalPrivacyControl()))
+    throw new Error("Sharing settings changed.");
   const controller = new AbortController();
   controllers.add(controller);
   const timeout = setTimeout(() => controller.abort(), 2500);
@@ -85,10 +88,11 @@ async function request(
 async function consentPayload() {
   const { communityHistory } = await loadCommunitySettings();
   const enabled = communityHistory.enabled && (await hasCommunityPermission(communityHistory.baseUrl));
+  const analyticsEnabled = enabled && !globalPrivacyControl();
   return {
     historyEnabled: enabled,
-    analyticsEnabled: enabled,
-    analyticsConsentVersion: enabled ? ANALYTICS_CONSENT_VERSION : null,
+    analyticsEnabled,
+    analyticsConsentVersion: analyticsEnabled ? ANALYTICS_CONSENT_VERSION : null,
     retentionConsentVersion: enabled ? "aggregate-v1" : null,
   };
 }

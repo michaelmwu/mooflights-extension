@@ -8,7 +8,7 @@ export const FLIGHT_SITES = [
 ] as const;
 
 type Site = (typeof FLIGHT_SITES)[number]["name"];
-export type SupportedTab = { id: number; site: Site; status: ToolbarPanelStatus | "unavailable" };
+export type SupportedTab = { id: number; site: Site | "Trip.com"; status: ToolbarPanelStatus | "unavailable" };
 
 export async function readActiveFlightTab(): Promise<SupportedTab | null> {
   const tab = await new Promise<chrome.tabs.Tab | undefined>((resolve) => {
@@ -17,6 +17,10 @@ export async function readActiveFlightTab(): Promise<SupportedTab | null> {
     });
   });
   if (typeof tab?.id !== "number" || !tab.url) return null;
+  const url = new URL(tab.url);
+  if (url.protocol === "https:" && /(^|\.)trip\.com$/.test(url.hostname) && url.pathname.startsWith("/flights/")) {
+    return { id: tab.id, site: "Trip.com", status: "active" };
+  }
   const site = flightSite(tab.url);
   if (!site) return null;
   return { id: tab.id, site, status: await requestPanelStatus(tab.id, "getToolbarPanelStatus") };

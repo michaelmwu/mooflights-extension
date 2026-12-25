@@ -1,4 +1,14 @@
+import { loadAgencyPolicies } from "./otaPolicies";
 import "../shared/firefoxChromeCompat";
+import {
+  hasMooAccountDataConsent,
+  isMooAccountRequest,
+  isTrustedMooAccountSender,
+  type MooAccountRequest,
+  type MooAccountResponse,
+  removesMooAccountDataConsent,
+  unavailableMooAccountState,
+} from "../shared/accountMessages";
 import { validatedUsageSignal } from "../shared/analytics";
 import {
   buildFareObservation,
@@ -10,6 +20,8 @@ import {
 import { type CountryResult, countryComparisonUrl, type SearchCountryResult } from "../shared/countryComparison";
 import { isSkyscannerFlightsPageUrl } from "../shared/skyscannerBooking";
 import type { NormalizedItinerary, RemoteProviderMetadata } from "../shared/types";
+import { compiledMooAccountAuthConfig, MooAccountAuthController, publicAccountError } from "./accountAuth";
+import { IndexedDbMooAccountSessionStore } from "./accountSessionStore";
 import {
   contributeHistory,
   deleteSharedHistory,
@@ -21,6 +33,11 @@ import {
   resumeHistorySharing,
 } from "./communityHistory";
 import { updateComparisonCache } from "./comparisonCache";
+import {
+  createComparisonFailureReporter,
+  isGoogleFlightsSearchSource,
+  postComparisonFailure,
+} from "./comparisonDiagnostics";
 import { ComparisonTabRegistry, workerTabUrls } from "./comparisonTabs";
 import { fetchProviderMetadataWithCache } from "./providerMetadata";
 import { createSerialQueue } from "./serialQueue";
@@ -37,6 +54,7 @@ type RuntimeMessage = {
   countries?: string[];
   baselineOptionCount?: number;
   baselineSearchResultCount?: number;
+  diagnosticsGpc?: boolean;
   matrixUrl?: string;
   openedByPage?: boolean;
   requestId?: string;
@@ -68,12 +86,28 @@ let tabCreateQueue = Promise.resolve();
 let lastTabCreatedAt = 0;
 const activeGoogleFlightsComparisonRuns = new Map<string, GoogleFlightsComparisonRun>();
 const serializeWorkerStorage = createSerialQueue();
+const reportComparisonFailure = createComparisonFailureReporter(postComparisonFailure, true);
 const comparisonTabs = new ComparisonTabRegistry(
   chrome.storage.session || chrome.storage.local,
   getTabOrNull,
   removeTab,
 );
 void comparisonTabs.ready.catch(() => undefined);
+
+const mooAccountController = new MooAccountAuthController(compiledMooAccountAuthConfig(), {
+  sessionStore: new IndexedDbMooAccountSessionStore(),
+  launchWebAuthFlow: (details) => chrome.identity.launchWebAuthFlow(details),
+  getRedirectUrl: () => chrome.identity.getRedirectURL("moo-account"),
+  fetch: globalThis.fetch.bind(globalThis),
+  hasDataConsent: hasMooAccountDataConsent,
+});
+void mooAccountController.initialize().catch(() => undefined);
+
+chrome.permissions.onRemoved.addListener((permissions) => {
+  if (removesMooAccountDataConsent(permissions)) {
+    void mooAccountController.forgetSession().catch(() => undefined);
+  }
+});
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   for (const run of activeGoogleFlightsComparisonRuns.values()) {
@@ -84,6 +118,24 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
+  if (isMooAccountRequest(message)) {
+    if (!isTrustedMooAccountSender(sender, chrome.runtime.id, chrome.runtime.getURL("/"))) {
+      const response: MooAccountResponse = {
+        ok: false,
+        state: unavailableMooAccountState(),
+        error: {
+          code: "not_allowed",
+          message: "Moo Account commands are available only to trusted extension pages.",
+        },
+      };
+      sendResponse(response);
+      return false;
+    }
+
+    void handleMooAccountRequest(message).then(sendResponse);
+    return true;
+  }
+
   if (!message || typeof message !== "object") return false;
   const payload = message as RuntimeMessage;
   if (payload.command === "updateComparisonCache") {
@@ -113,7 +165,11 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     if (
       signal &&
       sender.tab?.url &&
-      (isGoogleFlightsSender(sender.tab.url) || isSkyscannerFlightsPageUrl(sender.tab.url))
+      (signal.eventName !== "fee-coverage.observed" ||
+        (isGoogleFlightsSender(sender.tab.url) && new URL(sender.tab.url).pathname === "/travel/flights/booking")) &&
+      (signal.surface === "ita-itinerary"
+        ? /^https:\/\/matrix\.itasoftware\.com\/itinerary(?:[?#]|$)/.test(sender.tab.url)
+        : isGoogleFlightsSender(sender.tab.url) || isSkyscannerFlightsPageUrl(sender.tab.url))
     )
       void recordUsage(signal);
     sendResponse({ ok: true });
@@ -227,6 +283,15 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
           ok: false,
           error: message,
         });
+        if (
+          reportComparisonFailure &&
+          payload.diagnosticsGpc === false &&
+          !isGoogleFlightsComparisonCancelled(error, run) &&
+          isGoogleFlightsSearchSource(sender.url || sender.tab?.url) &&
+          (!payload.baseUrl || isGoogleFlightsSearchSource(payload.baseUrl))
+        ) {
+          void reportComparisonFailure();
+        }
       });
     sendResponse({ ok: true, accepted: true });
     return false;
@@ -248,6 +313,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     return false;
   }
 
+  if (payload.command === "loadAgencyPolicies") {
+    void loadAgencyPolicies()
+      .then(sendResponse)
+      .catch(() => sendResponse(null));
+    return true;
+  }
   if (payload.command !== "fetchProviderMetadata") return false;
 
   void fetchProviderMetadata(payload.baseUrl || "")
@@ -255,6 +326,35 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     .catch(() => sendResponse({ providers: [] }));
   return true;
 });
+
+async function handleMooAccountRequest(request: MooAccountRequest): Promise<MooAccountResponse> {
+  try {
+    if (!(await hasMooAccountDataConsent())) {
+      const state = await mooAccountController.forgetSession();
+      if (request.command === "mooAccount:signIn") {
+        return {
+          ok: false,
+          state,
+          error: {
+            code: "not_allowed",
+            message: "Moo Account sign-in needs permission to share account identity data.",
+          },
+        };
+      }
+      return { ok: true, state };
+    }
+    const state =
+      request.command === "mooAccount:signIn"
+        ? await mooAccountController.signIn()
+        : request.command === "mooAccount:signOut"
+          ? await mooAccountController.signOut()
+          : await mooAccountController.getState();
+    return { ok: true, state };
+  } catch (error) {
+    const state = await mooAccountController.getState().catch(unavailableMooAccountState);
+    return { ok: false, state, error: publicAccountError(error) };
+  }
+}
 
 async function compareGoogleFlightsCountries(
   payload: RuntimeMessage,

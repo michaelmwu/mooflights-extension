@@ -857,7 +857,7 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function parseBookingOption(row: Element, pageUrl: string): BookingOption | null {
+export function parseBookingOption(row: Element, pageUrl: string): BookingOption | null {
   const label = providerLabel(row);
   const price = providerPrice(row);
   if (!label || !price) return null;

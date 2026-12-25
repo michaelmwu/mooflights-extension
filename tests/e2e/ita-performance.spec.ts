@@ -87,3 +87,22 @@ test("annotates during continuous DOM changes and invalidates only a changed ITA
     .toBe(true);
   await expect(line).toHaveCount(1);
 });
+
+test("opens an authorized ITA itinerary when results arrive after polling stops", async ({ page }) => {
+  await page.route("https://matrix.itasoftware.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: shell("<main>Loading flights</main>") }),
+  );
+  const slices = [{ origin: ["NRT"], dest: ["TPE"], routing: "F:BR183" }];
+  const searchToken = btoa(JSON.stringify({ slices: [{ ...slices[0], ext: "", extRet: "" }] }));
+  const resultToken = btoa(JSON.stringify({ slices, solution: { solutionSelection: null } }));
+  await page.addInitScript((token) => {
+    sessionStorage.setItem("muTravelMatrixAutoOpen", JSON.stringify({ token, expiresAt: Date.now() + 300_000 }));
+  }, searchToken);
+  await page.goto(`https://matrix.itasoftware.com/flights?search=${encodeURIComponent(resultToken)}`);
+  // Extension content scripts use an isolated world with its own timers.
+  await page.waitForTimeout(18_000);
+  await page.locator("main").evaluate((main) => {
+    main.innerHTML = '<table><tr mat-row><td><a href="/itinerary">$417</a></td></tr></table>';
+  });
+  await expect(page).toHaveURL("https://matrix.itasoftware.com/itinerary");
+});
