@@ -17,6 +17,18 @@ test("compares cash and effective fares with saved presets and an airline overri
   const panel = page.locator("#mooflights-booking-insight");
   await expect(panel).toBeAttached();
   await expect(panel.locator(".reward-sort")).toHaveCount(0);
+  // A visible ticket disclosure makes the same seller rows available with rewards off.
+  await page
+    .locator("main .gN1nAc")
+    .first()
+    .evaluate((el) => el.insertAdjacentHTML("beforeend", "<p>First checked bag included</p>"));
+  const market = panel.locator(".result").first();
+  const height = () => panel.evaluate((el) => el.getBoundingClientRect().height);
+  await expect(market).toBeVisible();
+  const collapsed = await height();
+  await market.locator(".market-toggle").click();
+  await expect(market.locator(".ticket-terms")).toBeVisible();
+  const expanded = await height();
   const options = await openExtensionPage("options/index.html");
   const section = options.locator(".reward-settings");
   await section.getByRole("checkbox").check();
@@ -33,14 +45,24 @@ test("compares cash and effective fares with saved presets and an airline overri
   await cards.last().selectOption("Chase Ink Business Preferred");
   await section.getByRole("button", { name: "Save", exact: true }).click();
   await expect(section.getByText("Saved locally")).toBeVisible();
-  const market = panel.locator(".result").first();
-  await expect(market.locator(".market-price")).toContainText("$975");
+  await expect(market.locator(".reward-summary > summary")).toBeVisible();
+  const withRewards = await height();
   await market.locator(".market-toggle").click();
+  const withRewardsCollapsed = await height();
+  expect(withRewardsCollapsed).toBeLessThanOrEqual(collapsed);
+  expect(withRewards).toBeLessThanOrEqual(expanded);
+  await expect(market.locator(".market-price")).toContainText("$975");
+  await page.mouse.move(0, 0);
+  await panel.screenshot({ path: ".context/qa/card-reward-collapsed.png" });
+  await market.locator(".market-toggle").click();
+  await page.locator("main .gN1nAc p").evaluate((el) => el.remove());
+  await expect(market.locator(".ticket-terms")).toHaveCount(0);
   await expect(market.locator(".reward-summary")).toContainText("ANA direct saves ≈$6.12");
   await market.getByText("Details").click();
   await expect(market.locator(".reward-math")).toBeVisible();
   await expect(market.locator(".reward-summary")).toContainText("$1,006.62");
   await expect(market.locator(".reward-math")).toContainText("5,000 points");
+  await page.mouse.move(0, 0);
   await panel.screenshot({ path: ".context/qa/card-reward-details.png" });
   await market.getByText("Details").click();
   await panel.getByLabel("Sort by").selectOption("cost");
@@ -82,6 +104,16 @@ test("compares cash and effective fares with saved presets and an airline overri
   await page.setViewportSize({ width: 390, height: 840 });
   await expect.poll(() => panel.locator("section").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await panel.screenshot({ path: ".context/qa/card-reward-narrow.png" });
+  for (const width of [320, 390, 640, 720, 840]) {
+    await page.setViewportSize({ width, height: 840 });
+    await expect.poll(() => panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(
+      await market
+        .locator(".offer")
+        .first()
+        .evaluate((el) => el.clientHeight),
+    ).toBeLessThanOrEqual(26);
+  }
   await options.setViewportSize({ width: 390, height: 840 });
   await expect.poll(() => section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await override.locator("summary").click();

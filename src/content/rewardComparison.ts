@@ -17,7 +17,7 @@ export function rewardDetail(
   escapeText: (text: string) => string,
 ) {
   if (!estimate) return '<small class="reward-detail">Estimate unavailable</small>';
-  const { rule, value, cost } = estimate;
+  const { rule, cost } = estimate;
   const rate =
     rule.unit === "cash"
       ? `${rule.rate}%`
@@ -25,7 +25,7 @@ export function rewardDetail(
         ? `${rule.rate}×`
         : `${rule.rate} ${rule.unit} / ${rule.spend} ${rule.currency}`;
   const label = rule.label ? `${escapeText(rule.label)} · ` : "";
-  return `<small class="reward-detail">${label}${rate} · <span>≈${money(value, offer.currency)} back</span></small>
+  return `<small class="reward-detail">${label}${rate}</small>
     <strong class="reward-total" aria-label="After rewards ≈${money(cost, offer.currency)}">≈${money(cost, offer.currency)}</strong>`;
 }
 
@@ -63,12 +63,13 @@ export function rewardMarkets(
           count === null
             ? `${rule.rate}% cash back`
             : `${count.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${rule.unit} × ${rule.cents} US¢`;
-        return `<div>${escapeText(offer.provider)} · ${earned} ≈ ${money(value, offer.currency)}</div>`;
+        return `<div>${escapeText(offer.provider)} · ${rule.label ? `${escapeText(rule.label)} · ` : ""}${earned} ≈ ${money(value, offer.currency)}</div>`;
       })
       .join("");
     if (!math) return "";
-    let verdict = "Estimated rewards";
+    let verdict = "Rewards";
     let threshold = "";
+    let shortVerdict = "";
     if (market.comparison) {
       const { direct, agency, difference, breakEven } = market.comparison;
       const format = (amount: number) => money(amount, direct.currency);
@@ -77,12 +78,16 @@ export function rewardMarkets(
         format(Math.abs(difference)) === format(0)
           ? "Same cost after rewards"
           : `${winner} saves ≈${format(Math.abs(difference))} after rewards`;
+      shortVerdict =
+        format(Math.abs(difference)) === format(0)
+          ? "Tie"
+          : `${difference > 0 ? "Direct" : "Agency"} −${format(Math.abs(difference))}`;
       threshold = `<div>Direct breaks even at ≈${format(breakEven)} vs. ${escapeText(agency.provider)}.</div>`;
     }
     return `<details class="reward-summary" data-key="rewards:${escapeText(result.country)}">
-      <summary><strong>${verdict}</strong><span>Details</span></summary>
-      <div class="reward-math">${threshold}${math}<div>Estimates depend on merchant coding and card limits.</div></div></details>`;
+      <summary aria-label="Details · ${verdict}"><strong>${shortVerdict || verdict}</strong><span>Details</span></summary>
+      <div class="reward-math">${threshold ? `<strong>${verdict}</strong>` : ""}${threshold}${math}<div>Estimates depend on merchant coding and card limits.</div></div></details>`;
   };
-  const controls = `<div class="reward-sort"><span>Card rewards</span><label>Sort by <select data-role="reward-sort" ${sortable ? "" : "disabled"}><option value="cash">Cash price</option><option value="cost" ${effective ? "selected" : ""}>After rewards</option></select></label></div>`;
+  const controls = `<select class="reward-sort" aria-label="Sort by" title="Sort by cash price or estimated cost after rewards" data-role="reward-sort" ${sortable ? "" : "disabled"}><option value="cash">Cash price</option><option value="cost" ${effective ? "selected" : ""}>After rewards</option></select>`;
   return { display, byCountry, score, summary, controls, effective };
 }

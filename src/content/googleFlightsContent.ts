@@ -1676,12 +1676,18 @@ function renderInlineBookingComparison(): void {
       const highlight = minimum !== null && ordered.some((r) => r.cheapest && score(r) > minimum);
       const firstPrice = ordered[0]?.cheapest;
       const samePrice =
-        !rewards &&
         !state.comparing &&
         ordered.length > 1 &&
         firstPrice &&
         normalizeGoogleFlightsCurrency(firstPrice.currency) &&
-        ordered.every((r) => r.cheapest?.price === firstPrice.price && r.cheapest.currency === firstPrice.currency);
+        ordered.every(
+          (r) =>
+            r.cheapest?.price === firstPrice.price &&
+            r.cheapest.currency === firstPrice.currency &&
+            (!rewards ||
+              rewards.byCountry.get(r.country)?.cost(r.cheapest) ===
+                rewards.byCountry.get(ordered[0].country)?.cost(firstPrice)),
+        );
       const visibleCount = samePrice ? Number(Boolean(currentMarket)) : 3;
       const visible = ordered.slice(0, visibleCount).sort(compare);
       const markets = [...visible, ...ordered.slice(visibleCount)].map((result) => {
@@ -1699,7 +1705,7 @@ function renderInlineBookingComparison(): void {
               ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`
               : "";
             const winner = market?.comparison && market.comparison.difference !== 0 && option === market.sorted[0];
-            return `<div class="offer${winner ? " reward-winner" : ""}"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}${market?.estimates.has(option) ? " fare" : ""}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${market ? rewardDetail(option, market.estimates.get(option), escapeHtml) : ""}${disclosure}</div>`;
+            return `<div class="offer${winner ? " reward-winner" : ""}"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${market ? rewardDetail(option, market.estimates.get(option), escapeHtml) : ""}${disclosure}</div>`;
           })
           .join("");
         const countryLink = /^https?:\/\//i.test(result.url) ? escapeHtml(result.url) : "";
@@ -1716,10 +1722,10 @@ function renderInlineBookingComparison(): void {
             ? `<span class="current-market">${escapeHtml(translate("current"))}</span>`
             : "";
         const net = best ? market?.estimates.get(best) : null;
-        const netLabel = net && best ? `≈${rewardMoney(net.cost, best.currency)} after rewards` : "";
+        const netLabel = net && best ? `≈${rewardMoney(net.cost, best.currency)}` : "";
         const cells = `<span class="market"><i aria-hidden="true">${flagEmoji(result.country)}</i><span class="country-name">${country}</span>${current}</span><small>${escapeHtml(best?.provider || translate("noOptions"))}</small><b class="market-price${lowest ? " lowest" : ""}">${escapeHtml(best?.priceText || "—")}${netLabel ? `<small class="net-price">${netLabel}</small>` : ""}</b>`;
         const marketRow = countryLink
-          ? `<a class="market-row" href="${countryLink}" target="_blank" rel="noopener noreferrer" title="${countryLabel} · ${country}" aria-label="${countryLabel} · ${country}${best ? ` · ${escapeHtml(best.provider)} · ${escapeHtml(best.priceText)}` : ""}${netLabel ? ` · ${netLabel}` : ""}" ${lowest ? `aria-description="${lowestHint}"` : ""}>${cells}</a>`
+          ? `<a class="market-row" href="${countryLink}" target="_blank" rel="noopener noreferrer" title="${countryLabel} · ${country}" aria-label="${countryLabel} · ${country}${best ? ` · ${escapeHtml(best.provider)} · ${escapeHtml(best.priceText)}` : ""}${netLabel ? ` · ${netLabel} after rewards` : ""}" ${lowest ? `aria-description="${lowestHint}"` : ""}>${cells}</a>`
           : `<span class="market-row">${cells}</span>`;
         return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary aria-label="${escapeHtml(translate("sellerDetails"))} · ${country}"><span class="market-toggle" aria-hidden="true"></span>${marketRow}</summary>
           ${rewards?.summary(result, escapeHtml) ?? ""}<div class="offer-list${market ? " rewarded" : ""}">${offers}</div></details>`;
@@ -1729,13 +1735,8 @@ function renderInlineBookingComparison(): void {
           ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length }))}</summary>${markets.slice(visibleCount).join("")}</details>`
           : "";
       return {
-        controls: editor + action,
-        results:
-          escapeHtml(state.error) +
-          renderComparisonNotice() +
-          (rewards?.controls ?? "") +
-          markets.slice(0, visibleCount).join("") +
-          more,
+        controls: (rewards?.controls ?? "") + editor + action,
+        results: escapeHtml(state.error) + renderComparisonNotice() + markets.slice(0, visibleCount).join("") + more,
       };
     },
     (root) => {
