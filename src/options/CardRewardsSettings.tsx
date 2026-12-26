@@ -1,45 +1,36 @@
 import { useEffect, useState } from "react";
-import { type CardRewards, DEFAULT_REWARDS, REWARDS_KEY, type RewardRule, validRewards } from "../shared/cardRewards";
+import {
+  type CardRewards,
+  DEFAULT_REWARDS,
+  displayPointValue,
+  pointValue,
+  REWARDS_KEY,
+  REWARDS_SEEN_KEY,
+  type RewardRule,
+  rewardUnit,
+  validRewards,
+  valueUnit,
+} from "../shared/cardRewards";
 
 import carriers from "../shared/data/mileage-carriers.json";
 
-const presets = [
-  {
-    name: "Amex Platinum",
-    program: "Membership Rewards",
-    rate: 5,
-    directOnly: true,
-    terms: "Book directly with airlines, up to $500,000 in eligible airfare per calendar year.",
-    url: "https://www.americanexpress.com/us/credit-cards/card/platinum/",
-  },
-  {
-    name: "Chase Sapphire Reserve",
-    program: "Ultimate Rewards",
-    rate: 4,
-    directOnly: true,
-    terms: "Flights booked directly. Purchases covered by the annual travel credit are excluded.",
-    url: "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve",
-  },
-  {
-    name: "Chase Ink Business Preferred",
-    program: "Ultimate Rewards",
-    rate: 3,
-    directOnly: false,
-    terms: "Eligible travel, within $150,000 of combined bonus spending per account anniversary year.",
-    url: "https://creditcards.chase.com/business-credit-cards/ink/business-preferred",
-  },
-  {
-    name: "Citi Strata Premier",
-    program: "ThankYou",
-    rate: 3,
-    directOnly: false,
-    terms: "Air travel only. An agency charge may not qualify. Check who processes the payment.",
-    url: "https://www.citi.com/credit-cards/citi-strata-premier-credit-card",
-  },
-];
+import { examples, markets, presetRule } from "./rewardPresets";
+
+function MarketSelect({ currency, choose }: { currency: string; choose: (currency: string) => void }) {
+  return (
+    <select aria-label="Card market" value={currency} onChange={(e) => choose(e.target.value)}>
+      {Object.entries(markets).map(([code, market]) => (
+        <option key={code} value={code}>
+          {market.name} · {code}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 function RuleEditor({
   title,
+  airline,
   rule,
   change,
   agency = false,
@@ -47,38 +38,58 @@ function RuleEditor({
   initiallyOpen = false,
 }: {
   title: string;
+  airline?: string;
   rule: RewardRule;
   change: (rule: RewardRule) => void;
   agency?: boolean;
   children?: React.ReactNode;
   initiallyOpen?: boolean;
 }) {
-  const choices = presets.filter((p) => !agency || !p.directOnly);
+  const valuation = rule.valueCurrency ?? "USD";
+  const [currency, setCurrency] = useState(markets[valuation] ? valuation : "USD");
+  const market = markets[currency];
+  const choices = market.cards.filter((p) => !agency || !p.directOnly);
+  const bonus = market.bonus;
   const active = choices.find(
     (p) =>
       p.name === rule.label &&
-      rule.unit === "points" &&
-      rule.currency === "USD" &&
-      rule.spend === 1 &&
-      rule.rate === p.rate,
+      rule.unit === market.unit &&
+      rule.currency === currency &&
+      rule.spend === market.spend &&
+      (p.rate === rule.rate || (bonus && airline === bonus.airline && bonus.rate === rule.rate)),
   );
   const [open, setOpen] = useState(initiallyOpen);
   const [advanced, setCustomize] = useState(
-    rule.currency !== "USD" || rule.spend !== 1 || Boolean(rule.label && !active),
+    Boolean(
+      rule.feePercent ||
+        rule.foreignRate ||
+        (!active && (rule.label || rule.currency !== valuation || rule.spend !== 1)),
+    ),
   );
   const percent =
-    rule.unit === "cash" ? rule.rate : rule.currency === "USD" ? (rule.rate * rule.cents) / rule.spend : null;
-  function numberInput(field: "rate" | "spend" | "cents", label: string) {
+    rule.unit === "cash" ? rule.rate : rule.currency === valuation ? (rule.rate * rule.cents) / rule.spend : null;
+  function numberInput(field: "rate" | "spend" | "cents" | "feePercent" | "foreignRate", label: string) {
+    const optional = field === "feePercent" || field === "foreignRate";
+    const amount = field === "cents" ? pointValue(rule) : rule[field];
     return (
       <label>
         {label}
         <input
-          required
+          required={!optional}
+          placeholder={field === "foreignRate" ? "Same" : "0"}
           type="number"
           step="any"
           min={field === "spend" ? 0.000001 : 0}
-          value={Number.isFinite(rule[field]) ? rule[field] : ""}
-          onChange={(event) => change({ ...rule, [field]: event.currentTarget.valueAsNumber })}
+          value={Number.isFinite(amount) ? amount : ""}
+          onChange={(event) =>
+            change({
+              ...rule,
+              [field]:
+                optional && !event.currentTarget.value
+                  ? undefined
+                  : event.currentTarget.valueAsNumber * (field === "cents" && valuation === "JPY" ? 100 : 1),
+            })
+          }
         />
       </label>
     );
@@ -98,10 +109,11 @@ function RuleEditor({
                 {Number.isFinite(rule.rate) ? rule.rate : "–"}
                 {rule.spend === 1 && rule.currency === "USD"
                   ? "×"
-                  : ` ${rule.unit} / ${Number.isFinite(rule.spend) ? rule.spend : "–"} ${rule.currency}`}{" "}
-                · {Number.isFinite(rule.cents) ? rule.cents : "–"}¢/{rule.unit === "miles" ? "mi" : "pt"}
+                  : ` ${rewardUnit(rule, rule.rate)} / ${Number.isFinite(rule.spend) ? rule.spend : "–"} ${rule.currency}`}{" "}
+                · {Number.isFinite(rule.cents) ? displayPointValue(rule) : "–"}/{rule.unit === "miles" ? "mi" : "pt"}
               </>
             )}
+            {rule.feePercent ? ` · FX +${rule.feePercent}%` : ""}
           </span>
         </span>
         {percent !== null && Number.isFinite(percent) && percent >= 0 && percent < 100 && (
@@ -112,18 +124,22 @@ function RuleEditor({
       </summary>
       <div className="reward-editor">
         {children}
+        <div className="reward-region">
+          <span>Preset market</span>
+          <MarketSelect currency={currency} choose={setCurrency} />
+        </div>
         <div className="reward-fields">
           <label>
-            US card
+            Card preset
             <select
-              aria-label="US card preset"
+              aria-label={currency === "USD" ? "US card preset" : "Card preset"}
               value={active?.name ?? ""}
               onChange={(event) => {
                 const preset = choices.find((p) => p.name === event.target.value);
                 if (!preset) setCustomize(true);
                 change(
                   preset
-                    ? { ...DEFAULT_REWARDS.direct, label: preset.name, rate: preset.rate }
+                    ? presetRule(currency, preset, bonus && airline === bonus.airline ? bonus.rate : preset.rate)
                     : { ...rule, label: "" },
                 );
               }}
@@ -131,14 +147,17 @@ function RuleEditor({
               <option value="">Custom</option>
               {choices.map((p) => (
                 <option key={p.name} value={p.name}>
-                  {p.name} · {p.rate}×
+                  {p.name}
                 </option>
               ))}
             </select>
           </label>
           <label>
             Earn as
-            <select value={rule.unit} onChange={(e) => change({ ...rule, unit: e.target.value as RewardRule["unit"] })}>
+            <select
+              value={rule.unit}
+              onChange={(e) => change({ ...rule, unit: e.target.value as RewardRule["unit"], foreignRate: undefined })}
+            >
               <option value="points">Points</option>
               <option value="miles">Miles</option>
               <option value="cash">Cash back</option>
@@ -148,7 +167,8 @@ function RuleEditor({
             "rate",
             rule.unit === "cash" ? "Cash back %" : advanced ? "Earn" : `Earn per ${rule.spend} ${rule.currency}`,
           )}
-          {rule.unit !== "cash" && numberInput("cents", rule.unit === "miles" ? "US ¢ / mile" : "US ¢ / pt")}
+          {rule.unit !== "cash" &&
+            numberInput("cents", valueUnit(valuation) + (rule.unit === "miles" ? " / mile" : " / pt"))}
           <button className="secondary" type="button" aria-expanded={advanced} onClick={() => setCustomize(!advanced)}>
             {advanced ? "Less" : "More options"}
           </button>
@@ -164,24 +184,40 @@ function RuleEditor({
                 onChange={(e) => change({ ...rule, label: e.target.value })}
               />
             </label>
+            {rule.unit !== "cash" && numberInput("spend", "Per spend")}
+            <label>
+              {rule.unit === "cash" ? "Billing currency" : "Currency"}
+              <input
+                required
+                maxLength={3}
+                pattern="[A-Z]{3}"
+                value={rule.currency}
+                onChange={(e) => change({ ...rule, currency: e.target.value.toUpperCase() })}
+              />
+            </label>
             {rule.unit !== "cash" && (
-              <>
-                {numberInput("spend", "Per spend")}
-                <label>
-                  Currency
-                  <input
-                    required
-                    maxLength={3}
-                    pattern="[A-Z]{3}"
-                    value={rule.currency}
-                    onChange={(e) => change({ ...rule, currency: e.target.value.toUpperCase() })}
-                  />
-                </label>
-              </>
+              <label>
+                Point value in
+                <select
+                  value={valuation}
+                  onChange={(e) =>
+                    change({ ...rule, valueCurrency: e.target.value, cents: markets[e.target.value].cents })
+                  }
+                >
+                  {Object.keys(markets).map((code) => (
+                    <option key={code}>{code}</option>
+                  ))}
+                </select>
+              </label>
             )}
+            {numberInput("feePercent", "FX fee %")}
+            {numberInput("foreignRate", rule.unit === "cash" ? "Foreign %" : "Foreign earn")}
           </div>
         )}
         <div className="reward-note">
+          {advanced && (
+            <div>Foreign rates and fees apply only when you confirm a non-{rule.currency} charge in Details.</div>
+          )}
           {!active && percent !== null && <span>Rates and point values are estimates.</span>}
           {active && (
             <span>
@@ -203,12 +239,15 @@ function RuleEditor({
 }
 
 export function CardRewardsSettings() {
+  const [region, setRegion] = useState("USD");
+  const [first, setFirst] = useState(false);
   const [saved, setSaved] = useState(DEFAULT_REWARDS);
   const [draft, setDraft] = useState<CardRewards>(DEFAULT_REWARDS);
   const [status, setStatus] = useState<"loading" | "saved" | "editing" | "saving" | "error" | "loadError">("loading");
   useEffect(() => {
     void chrome.storage.local.get(REWARDS_KEY).then(
       (stored) => {
+        setFirst(!stored[REWARDS_KEY]);
         if (validRewards(stored[REWARDS_KEY])) {
           setDraft(stored[REWARDS_KEY]);
           setSaved(stored[REWARDS_KEY]);
@@ -226,7 +265,8 @@ export function CardRewardsSettings() {
     if (!validRewards(draft)) return;
     setStatus("saving");
     try {
-      await chrome.storage.local.set({ [REWARDS_KEY]: draft });
+      await chrome.storage.local.set({ [REWARDS_KEY]: draft, [REWARDS_SEEN_KEY]: true });
+      setFirst(false);
       setSaved(draft);
       setStatus("saved");
     } catch {
@@ -245,21 +285,42 @@ export function CardRewardsSettings() {
         <fieldset disabled={status === "loading" || status === "saving" || status === "loadError"}>
           <div className="reward-heading">
             <h2 id="reward-heading">Card rewards</h2>
-            <label className="reward-toggle">
-              Show on Google Flights
-              <input
-                type="checkbox"
-                checked={draft.enabled}
-                onChange={(e) =>
-                  edit(
-                    e.target.checked ? { enabled: true } : { ...(validRewards(draft) ? draft : saved), enabled: false },
-                  )
-                }
-              />
-            </label>
+            {(!first || draft.enabled) && (
+              <label className="reward-toggle">
+                Show on Google Flights
+                <input
+                  type="checkbox"
+                  checked={draft.enabled}
+                  onChange={(e) =>
+                    edit(
+                      e.target.checked
+                        ? { enabled: true }
+                        : { ...(validRewards(draft) ? draft : saved), enabled: false },
+                    )
+                  }
+                />
+              </label>
+            )}
           </div>
+          {first && !draft.enabled && (
+            <div className="reward-region welcome">
+              <span>Compare direct and agency fares after rewards. Choose your card market.</span>
+              <MarketSelect currency={region} choose={setRegion} />
+              <button type="button" onClick={() => edit(examples(region))}>
+                Set up
+              </button>
+              <button className="secondary" type="button" onClick={() => void save()}>
+                Skip
+              </button>
+            </div>
+          )}
           {draft.enabled && (
             <div className="reward-list">
+              {first && (
+                <div className="reward-note">
+                  Example values · Review both rules and set any foreign fees under More options.
+                </div>
+              )}
               <RuleEditor title="Airline direct" rule={draft.direct} change={(direct) => edit({ direct })} />
               <RuleEditor title="Travel agencies" agency rule={draft.agency} change={(agency) => edit({ agency })} />
               <datalist id="airline-names">
@@ -279,6 +340,7 @@ export function CardRewardsSettings() {
                 return (
                   <RuleEditor
                     key={entry.id}
+                    airline={entry.airline.trim()}
                     title={entry.airline.trim() ? `${entry.airline} direct` : "Airline override"}
                     rule={entry.rule}
                     change={(rule) => update({ rule })}
@@ -311,7 +373,7 @@ export function CardRewardsSettings() {
               })}
             </div>
           )}
-          {(draft.enabled || status !== "saved") && (
+          {(draft.enabled || (!first && status !== "saved") || status === "error") && (
             <div className="reward-save">
               {draft.enabled && (
                 <button
@@ -330,7 +392,7 @@ export function CardRewardsSettings() {
                 </button>
               )}
               <div className="reward-status">
-                {status !== "saved" && (
+                {status !== "saved" && (!first || draft.enabled) && (
                   <button type="submit" disabled={!valid}>
                     Save
                   </button>

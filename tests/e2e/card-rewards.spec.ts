@@ -31,7 +31,7 @@ test("compares cash and effective fares with saved presets and an airline overri
   const expanded = await height();
   const options = await openExtensionPage("options/index.html");
   const section = options.locator(".reward-settings");
-  await section.getByRole("checkbox").check();
+  await section.getByText("Set up", { exact: true }).click();
   const rules = section.locator(".reward-rule");
   await rules.first().locator("summary").click();
   await rules.nth(1).locator("summary").click();
@@ -123,4 +123,71 @@ test("compares cash and effective fares with saved presets and an airline overri
   await section.getByRole("checkbox").uncheck();
   await section.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel.locator(".reward-sort")).toHaveCount(0);
+});
+
+test("offers regional setup, keeps fees opt-in and remembers dismissal", async ({ page, extensionServiceWorker }) => {
+  await page.route("https://www.google.com/travel/flights/booking**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<style>body{font:16px Arial;color:#202124}main{max-width:810px;margin:48px auto}a.gN1nAc{display:flex;padding:22px 24px;border:1px solid #dadce0;justify-content:space-between;color:inherit;text-decoration:none}.EA71Tc{margin-right:auto;padding-left:12px}</style><main><h2>Booking options</h2><a class="gN1nAc" href="https://example.org/agency"><span class="ogfYpf">Book with Trip.com</span><span aria-label="975 US dollars">$975</span></a><a class="gN1nAc" href="https://example.org/ana"><span class="ogfYpf">Book with ANA</span><span class="EA71Tc">Direct</span><span aria-label="1000 US dollars">$1,000</span></a></main>`,
+    }),
+  );
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=abc&curr=USD&gl=US");
+  const panel = page.locator("#mooflights-booking-insight");
+  const hint = panel.getByText("Set up rewards");
+  await expect(hint).toBeVisible();
+  await panel.screenshot({ path: ".context/qa/card-reward-hint.png" });
+  await panel.getByLabel("Dismiss rewards hint").click();
+  await expect(hint).toHaveCount(0);
+  await page.reload();
+  await expect(panel).toBeAttached();
+  await expect(hint).toHaveCount(0);
+  await extensionServiceWorker.evaluate(async () => {
+    await chrome.storage.local.remove("mooFlightsRewardsSeen");
+    await chrome.storage.local.set({
+      muTravelUsdCurrencyRates: { base: "USD", rates: { USD: 1, JPY: 150 }, fetchedAt: Date.now(), source: "fixture" },
+    });
+  });
+  await page.reload();
+  const opened = page.context().waitForEvent("page");
+  await hint.click();
+  const options = await opened;
+  const section = options.locator(".reward-settings");
+  await section.getByLabel("Card market").selectOption("JPY");
+  await section.screenshot({ path: ".context/qa/card-reward-setup.png" });
+  await section.getByText("Set up", { exact: true }).click();
+  const ana = section.locator(".reward-rule").last();
+  await expect(ana).toContainText("ANA direct");
+  await ana.locator("summary").click();
+  await ana.getByText("More options").click();
+  await ana.getByLabel("FX fee %").fill("3");
+  await section.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(section.getByText("Saved locally")).toBeVisible();
+  await section.screenshot({ path: ".context/qa/card-reward-japan.png" });
+  await panel.locator(".market-toggle").first().click();
+  await panel.getByText("Details").click();
+  const charge = panel.getByLabel("Charge currency for ANA");
+  await expect(panel.locator(".offer").last()).toContainText("$910.00");
+  await charge.selectOption("foreign");
+  await expect(panel.locator(".reward-math")).toContainText("$30.00 FX fee");
+  await expect(panel.locator(".offer").last()).toContainText("$940.00");
+  await charge.blur();
+  await panel.screenshot({ path: ".context/qa/card-reward-fees.png" });
+  await charge.selectOption("local");
+  await expect(panel.locator(".offer").last()).toContainText("$910.00");
+  await charge.selectOption("foreign");
+  await page.reload();
+  await expect(panel.locator(".offer").last()).toContainText("$910.00");
+  await expect(hint).toHaveCount(0);
+});
+
+test("skips setup without enabling comparisons", async ({ openExtensionPage }) => {
+  const options = await openExtensionPage("options/index.html");
+  const section = options.locator(".reward-settings");
+  await section.getByText("Skip", { exact: true }).click();
+  await expect(section.getByText("Skip", { exact: true })).toHaveCount(0);
+  await options.reload();
+  await expect(section.getByRole("checkbox")).toBeEnabled();
+  await expect(section.getByRole("checkbox")).not.toBeChecked();
+  await expect(section.getByText("Skip", { exact: true })).toHaveCount(0);
 });

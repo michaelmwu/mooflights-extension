@@ -28,13 +28,17 @@ On a Trip.com flights page, open the MooFlights toolbar popup after choosing a f
 
 ### Compare card rewards
 
-In **Options → Card rewards**, enable estimates and save a rule for airline direct bookings and one for online travel agencies. Choose a US card preset or enter a rate and your own point value in US cents. Presets copy example settings. Check issuer terms for eligibility and caps. MooFlights estimates from the seller type, so the merchant that charges your card can affect actual earnings.
+Rewards start off. In **Options → Card rewards**, choose your card market and **Set up** or **Skip**. The Google Flights setup hint can also be dismissed. Turn off **Show on Google Flights** and save to keep your rules for later.
 
-Use **Edit → More options** for a label, a different spending amount or currency. **Add airline** applies a rule only to matching direct sellers. For example, enter ANA, choose Miles, then set 4.5 per 100 JPY and your value per mile. This is an illustrative rate. Settings stay local.
+Choose an editable example for the US, Japan, Australia, Singapore, Hong Kong, Canada or the UK. Review the direct and agency rules before saving. Point values are examples in local cents, pence or yen. Check issuer terms for caps, eligible merchants and rounding.
+
+**Add airline** applies a rule to a matching direct seller. The Japan example uses 4.5 miles per ¥100 for eligible ANA tickets and 1 mile per ¥100 elsewhere. **More options** lets you change the spend and billing currency, valuation currency, foreign earn rate and foreign transaction fee.
 
 ![Card reward rules and an ANA override](./docs/assets/card-reward-rules.png)
 
-Expand a country on the Google Flights booking page to compare sellers. Cash price is the default sort. **After rewards** ranks by quoted price minus estimated reward value, rounded to the fare currency. Open **Details** for the points calculation and break-even price, the direct fare that matches the agency’s estimated cost. If a required exchange rate is unavailable, cash prices still work.
+Expand a country on the Google Flights booking page to compare sellers. Cash price is the default sort. **After rewards** ranks by quoted price plus any confirmed foreign fee minus estimated reward value, rounded to the fare currency. Open **Details** for the points calculation and break-even price, the direct fare that matches the agency’s estimated cost. If a required exchange rate is unavailable, cash prices still work.
+
+For rules with foreign rates or fees, use **Details** to confirm whether each seller charges in the card’s billing currency. Unknown charges use the base rate and no fee. Neither the search country nor the displayed currency determines the charge. Confirmation resets on reload or a new itinerary.
 
 ![Direct and agency fares after card rewards](./docs/assets/card-reward-comparison.png)
 

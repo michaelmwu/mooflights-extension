@@ -1,4 +1,11 @@
-import { type CardRewards, compareRewards, type RewardEstimate } from "../shared/cardRewards";
+import {
+  type CardRewards,
+  type Charge,
+  compareRewards,
+  displayPointValue,
+  type RewardEstimate,
+  rewardUnit,
+} from "../shared/cardRewards";
 import type { BookingOption, CountryResult } from "../shared/countryComparison";
 
 const formats = new Map<string, Intl.NumberFormat>();
@@ -17,15 +24,15 @@ export function rewardDetail(
   escapeText: (text: string) => string,
 ) {
   if (!estimate) return '<small class="reward-detail">Estimate unavailable</small>';
-  const { rule, cost } = estimate;
+  const { rule, cost, rate: earn, fee } = estimate;
   const rate =
     rule.unit === "cash"
-      ? `${rule.rate}%`
+      ? `${earn}%`
       : rule.currency === "USD" && rule.spend === 1
-        ? `${rule.rate}×`
-        : `${rule.rate} ${rule.unit} / ${rule.spend} ${rule.currency}`;
+        ? `${earn}×`
+        : `${earn} ${rewardUnit(rule, earn)} / ${rule.spend} ${rule.currency}`;
   const label = rule.label ? `${escapeText(rule.label)} · ` : "";
-  return `<small class="reward-detail">${label}${rate}</small>
+  return `<small class="reward-detail">${fee ? `FX +${rule.feePercent}% · ` : ""}${label}${rate}</small>
     <strong class="reward-total" aria-label="After rewards ≈${money(cost, offer.currency)}">≈${money(cost, offer.currency)}</strong>`;
 }
 
@@ -34,8 +41,16 @@ export function rewardMarkets(
   settings: CardRewards,
   rates: Record<string, number>,
   sortByCost: boolean,
+  charges: Map<string, Charge>,
 ) {
-  const byCountry = new Map(results.map((result) => [result.country, compareRewards(result.options, settings, rates)]));
+  const key = (country: string, offer: BookingOption) =>
+    JSON.stringify([country, offer.provider, offer.isDirect, offer.price, offer.currency]);
+  const byCountry = new Map(
+    results.map((result) => [
+      result.country,
+      compareRewards(result.options, settings, rates, (offer) => charges.get(key(result.country, offer))),
+    ]),
+  );
   const offers = results.flatMap((r) => r.options);
   const sortable =
     offers.length > 0 &&
@@ -58,12 +73,22 @@ export function rewardMarkets(
       .map((offer) => {
         const estimate = market.estimates.get(offer);
         if (!estimate) return "";
-        const { count, rule, value } = estimate;
+        const { count, rule, value, rate: earn, fee } = estimate;
         const earned =
           count === null
-            ? `${rule.rate}% cash back`
-            : `${count.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${rule.unit} × ${rule.cents} US¢`;
-        return `<div>${escapeText(offer.provider)} · ${rule.label ? `${escapeText(rule.label)} · ` : ""}${earned} ≈ ${money(value, offer.currency)}</div>`;
+            ? `${earn}% cash back`
+            : `${count.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${rewardUnit(rule, count)} × ${displayPointValue(rule)}`;
+        const id = key(result.country, offer);
+        const charge = charges.get(id);
+        const selector =
+          rule.feePercent || rule.foreignRate !== undefined
+            ? ` <select data-charge="${escapeText(id)}" aria-label="Charge currency for ${escapeText(offer.provider)}">
+          <option value="">Charge unknown</option>
+          <option value="local" ${charge === "local" ? "selected" : ""}>Charged in ${rule.currency}</option>
+          <option value="foreign" ${charge === "foreign" ? "selected" : ""}>Non-${rule.currency} charge</option>
+        </select> ${fee ? `+ ${money(fee, offer.currency)} FX fee` : !charge ? "Base rate, no fee" : ""}`
+            : "";
+        return `<div>${escapeText(offer.provider)} · ${rule.label ? `${escapeText(rule.label)} · ` : ""}${earned} ≈ ${money(value, offer.currency)}${selector}</div>`;
       })
       .join("");
     if (!math) return "";

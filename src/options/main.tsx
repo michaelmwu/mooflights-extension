@@ -297,6 +297,7 @@ function Options(): React.ReactElement {
         <span>{saved ? t("saved") : " "}</span>
       </header>
 
+      <CardRewardsSettings />
       <MooAccountPanel t={t} />
       <section className="community-card" aria-labelledby="community-heading">
         <div className="community-heading">
@@ -483,7 +484,6 @@ function Options(): React.ReactElement {
         </div>
       </section>
 
-      <CardRewardsSettings />
       <section>
         <h2>{t("itaMatrix")}</h2>
 

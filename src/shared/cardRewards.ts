@@ -3,13 +3,19 @@ import { normalizeGoogleFlightsCurrency } from "./googleFlightsBooking";
 
 export const REWARDS_KEY = "mooFlightsCardRewards";
 
+export const REWARDS_SEEN_KEY = "mooFlightsRewardsSeen";
+export type Charge = "local" | "foreign";
 export type RewardRule = {
   label: string;
   unit: "points" | "miles" | "cash";
   rate: number;
   spend: number;
   currency: string;
+  // Hundredths of the valuation currency. Legacy rules used USD.
   cents: number;
+  valueCurrency?: string;
+  feePercent?: number;
+  foreignRate?: number;
 };
 
 export type CardRewards = {
@@ -27,8 +33,28 @@ export const DEFAULT_REWARDS: CardRewards = {
   overrides: [],
 };
 
+export function valueUnit(currency = "USD") {
+  return (
+    ({ USD: "US ¢", GBP: "p", JPY: "¥", SGD: "SG ¢", HKD: "HK ¢", AUD: "AU ¢", CAD: "CA ¢" } as Record<string, string>)[
+      currency
+    ] ?? currency
+  );
+}
+
+export function pointValue(rule: RewardRule) {
+  return rule.valueCurrency === "JPY" ? rule.cents / 100 : rule.cents;
+}
+
+export function displayPointValue(rule: RewardRule) {
+  return rule.valueCurrency === "JPY" ? `¥${pointValue(rule)}` : `${pointValue(rule)} ${valueUnit(rule.valueCurrency)}`;
+}
+export function rewardUnit(rule: RewardRule, count: number) {
+  return count === 1 ? rule.unit.slice(0, -1) : rule.unit;
+}
 function airlineKey(name: string): string {
   const key = name.trim().replace(/\s+/g, " ").toLowerCase();
+  if (["qf", "qantas airways"].includes(key)) return "qantas";
+  if (key === "ac") return "air canada";
   if (["nh", "ana", "all nippon airways", "ana (all nippon airways)"].includes(key)) return "ana";
   if (["aa", "american", "american airlines"].includes(key)) return "american airlines";
   return key;
@@ -42,16 +68,22 @@ function isRule(value: unknown): value is RewardRule {
     rule.label.length <= 60 &&
     Number.isFinite(rule.rate) &&
     rule.rate >= 0 &&
+    Boolean(rule.currency) &&
+    normalizeGoogleFlightsCurrency(rule.currency) === rule.currency &&
+    (rule.valueCurrency === undefined ||
+      (Boolean(rule.valueCurrency) && normalizeGoogleFlightsCurrency(rule.valueCurrency) === rule.valueCurrency)) &&
+    (rule.feePercent === undefined ||
+      (Number.isFinite(rule.feePercent) && rule.feePercent >= 0 && rule.feePercent < 100)) &&
+    (rule.foreignRate === undefined || (Number.isFinite(rule.foreignRate) && rule.foreignRate >= 0)) &&
     (rule.unit === "cash"
-      ? rule.rate < 100
+      ? Math.max(rule.rate, rule.foreignRate ?? 0) < 100
       : (rule.unit === "points" || rule.unit === "miles") &&
         Number.isFinite(rule.spend) &&
         rule.spend > 0 &&
         Number.isFinite(rule.cents) &&
         rule.cents >= 0 &&
-        Boolean(rule.currency) &&
-        normalizeGoogleFlightsCurrency(rule.currency) === rule.currency &&
-        (rule.currency !== "USD" || rule.rate * rule.cents < 100 * rule.spend))
+        (rule.currency !== (rule.valueCurrency ?? "USD") ||
+          Math.max(rule.rate, rule.foreignRate ?? 0) * rule.cents < 100 * rule.spend))
   );
 }
 
@@ -89,6 +121,8 @@ export type RewardEstimate = {
   value: number;
   cost: number;
   fraction: number;
+  fee: number;
+  rate: number;
 };
 
 const precision = new Map<string, number>();
@@ -107,30 +141,48 @@ export function estimateReward(
   offer: BookingOption,
   rule: RewardRule,
   rates: Record<string, number>,
+  charge?: Charge,
 ): RewardEstimate | null {
   const currency = normalizeGoogleFlightsCurrency(offer.currency);
   if (!currency || !Number.isFinite(offer.price) || offer.price <= 0) return null;
   let count: number | null = null;
-  let fraction = rule.rate / 100;
+  const foreign = charge === "foreign";
+  const rate = foreign ? (rule.foreignRate ?? rule.rate) : rule.rate;
+  const feeFraction = foreign ? (rule.feePercent ?? 0) / 100 : 0;
+  let fraction = rate / 100;
   if (rule.unit !== "cash") {
-    const quoteRate = currency === "USD" ? 1 : rates[currency];
-    const spendRate = rule.currency === "USD" ? 1 : rates[rule.currency];
-    if (!(quoteRate > 0 && spendRate > 0)) return null;
-    count = ((offer.price / quoteRate) * spendRate * rule.rate) / rule.spend;
-    fraction = (spendRate * rule.rate * rule.cents) / (100 * rule.spend);
+    const fx = (code: string) => (code === "USD" ? 1 : rates[code]);
+    const ratio = (from: string, to: string) =>
+      from === to ? 1 : fx(from) > 0 && fx(to) > 0 ? fx(to) / fx(from) : NaN;
+    count = (offer.price * ratio(currency, rule.currency) * rate) / rule.spend;
+    fraction = (ratio(rule.valueCurrency ?? "USD", rule.currency) * rate * rule.cents) / (100 * rule.spend);
   }
   if (!(fraction >= 0 && fraction < 1)) return null;
   if (count !== null && !Number.isFinite(count)) return null;
   const value = roundedValue(offer.price * fraction, currency);
   if (!Number.isFinite(value)) return null;
-  return { rule, count, fraction, value, cost: offer.price - value };
+  const fee = roundedValue(offer.price * feeFraction, currency);
+  return {
+    rule,
+    count,
+    rate,
+    fraction: fraction - feeFraction,
+    value,
+    fee,
+    cost: roundedValue(offer.price + fee - value, currency),
+  };
 }
 
-export function compareRewards(options: BookingOption[], settings: CardRewards, rates: Record<string, number>) {
+export function compareRewards(
+  options: BookingOption[],
+  settings: CardRewards,
+  rates: Record<string, number>,
+  chargeFor?: (offer: BookingOption) => Charge | undefined,
+) {
   const estimates = new Map<BookingOption, RewardEstimate>();
   const currencies = new Set<string>();
   for (const offer of options) {
-    const estimate = estimateReward(offer, rewardRule(settings, offer), rates);
+    const estimate = estimateReward(offer, rewardRule(settings, offer), rates, chargeFor?.(offer));
     if (estimate) estimates.set(offer, estimate);
     currencies.add(offer.currency);
   }

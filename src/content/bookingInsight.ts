@@ -95,6 +95,9 @@ export function updateBookingInsight(
         .offer .fee > summary {grid-area:2/1/3/-1;justify-self:start}
       }
       .fee > summary {grid-area:1/3;justify-self:start;font-size:14px;text-decoration:underline}
+      .reward-hint {display:flex;background:var(--wash);border-radius:20px}
+      .reward-hint button {font-size:13px;color:var(--accent);border:0;padding:5px 8px}
+      .reward-math select {font:inherit;max-width:100%;padding:2px 6px}
       .reward-sort {font-size:13px;padding:5px 8px;background:var(--wash);border-color:transparent}
       .result:has(.rewarded) {position:relative}
       .result[open]:has(.rewarded) .market-row > :is(small,b) {display:none}
@@ -120,14 +123,14 @@ export function updateBookingInsight(
       .market-price .net-price {font-size:14px;margin-inline-start:8px}
       .market-price:has(.net-price) {text-align:end}
       @container(max-width:50rem){
-        header:has(.reward-sort) {padding-inline:10px;column-gap:8px}
-        header:has(.reward-sort) .headline {gap:10px}
-        .tools:has(.reward-sort) {gap:4px;font-size:12px}
-        .tools .reward-sort,.tools:has(.reward-sort) .editor > summary {font-size:12px;padding-inline:5px}
-        .tools:has(.reward-sort) .wide {min-inline-size:0;padding-inline:9px}
+        header:has(.reward-sort,.reward-hint) {padding-inline:10px;column-gap:8px}
+        header:has(.reward-sort,.reward-hint) .headline {gap:10px}
+        .tools:has(.reward-sort,.reward-hint) {gap:4px;font-size:12px}
+        .tools .reward-sort,.tools:has(.reward-sort,.reward-hint) .editor > summary {font-size:12px;padding-inline:5px}
+        .tools:has(.reward-sort,.reward-hint) .wide {min-inline-size:0;padding-inline:9px}
       }
       @container(max-width:40rem){
-        header:has(.reward-sort) .headline {font-size:14px}
+        header:has(.reward-sort,.reward-hint) .headline {font-size:14px}
         .result[open]:has(.reward-summary) > summary {margin-inline-end:8.5rem}
         .reward-summary > summary {max-width:8.5rem;gap:6px}
         .reward-summary > summary span,.rewarded .reward-detail:has(+ .reward-total) {display:none}
@@ -142,7 +145,7 @@ export function updateBookingInsight(
       }
       @container(max-width:22rem){
         .result[open]:has(.rewarded) .current-market {display:none}
-        .tools:has(.reward-sort) .wide {padding-inline:5px}
+        .tools:has(.reward-sort,.reward-hint) .wide {padding-inline:5px}
       }
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
       .fee-body {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;

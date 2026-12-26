@@ -41,3 +41,31 @@ it("handles cash back offline and omits comparisons with incomplete or mixed pri
   expect(validRewards({ ...settings, direct: { ...cash, rate: 100 } })).toBe(false);
   expect(validRewards({ ...settings, direct: { ...settings.direct, spend: 0 } })).toBe(false);
 });
+
+it("applies fees and foreign earnings only to confirmed foreign charges and adjusts break-even", () => {
+  const rule = { ...settings.direct, feePercent: 3, foreignRate: 2 };
+  const foreign = { ...direct, currency: "GBP" };
+  for (const charge of [undefined, "local"] as const)
+    expect(estimateReward(foreign, rule, { GBP: 0.8 }, charge)).toMatchObject({ fee: 0, value: 75, cost: 925 });
+  const comparison = compareRewards([direct, agency], { ...settings, direct: rule }, {}, (o) =>
+    o.isDirect ? "foreign" : undefined,
+  );
+  expect(comparison.estimates.get(direct)).toMatchObject({ fee: 30, count: 2000, value: 30, cost: 1000 });
+  expect(comparison.sorted[0]).toBe(agency);
+  expect(comparison.comparison?.breakEven).toBeCloseTo(931.12);
+  expect(validRewards({ ...settings, direct: { ...rule, feePercent: -1 } })).toBe(false);
+  expect(validRewards({ ...settings, direct: { ...rule, foreignRate: 100 } })).toBe(false);
+});
+
+it("handles independent quote, spend and point currencies, including yen offline", () => {
+  const rule = { ...settings.direct, rate: 4.5, currency: "JPY", spend: 100, cents: 200, valueCurrency: "JPY" };
+  expect(estimateReward({ ...direct, currency: "JPY" }, rule, {})).toMatchObject({ count: 45, value: 90, cost: 910 });
+  expect(
+    estimateReward(
+      { ...direct, currency: "GBP" },
+      { ...rule, valueCurrency: "SGD", cents: 1.5 },
+      { GBP: 0.8, JPY: 150, SGD: 1.25 },
+    ),
+  ).toMatchObject({ count: 8437.5, value: 81, cost: 919 });
+  expect(estimateReward(direct, rule, {})).toBeNull();
+});

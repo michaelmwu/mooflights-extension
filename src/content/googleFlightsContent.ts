@@ -1,4 +1,11 @@
-import { DEFAULT_REWARDS, REWARDS_KEY, rewardRule, validRewards } from "../shared/cardRewards";
+import {
+  type Charge,
+  DEFAULT_REWARDS,
+  REWARDS_KEY,
+  REWARDS_SEEN_KEY,
+  rewardRule,
+  validRewards,
+} from "../shared/cardRewards";
 import { loadUsdCurrencyRates } from "../shared/currencyRates";
 import type { AgencyPolicy } from "../shared/otaPolicies";
 import { globalPrivacyControl } from "../shared/privacy";
@@ -168,12 +175,15 @@ const COUNTRY_OPTIONS_BY_LANGUAGE = new Map<AppLanguage, ReturnType<typeof googl
 let comparisonWorker = new URLSearchParams(window.location.hash.slice(1)).has("mooFlightsComparisonWorker");
 let historyEnabled = false;
 let farePreviewSettings = DEFAULT_SETTINGS;
+const charges = new Map<string, Charge>();
+let hintRewards = false;
 let cardRewards = DEFAULT_REWARDS;
 let rewardRates: Record<string, number> = {};
 let requestedRewardRates = false;
 let sortByRewardCost = false;
 
 function applyRewards(value: unknown) {
+  charges.clear();
   cardRewards = validRewards(value) ? value : DEFAULT_REWARDS;
   if (!cardRewards.enabled) sortByRewardCost = false;
 }
@@ -819,10 +829,11 @@ async function init(): Promise<void> {
   chrome.storage?.onChanged?.addListener(onSettingsChanged);
   if (!isCurrentSkyscannerPage()) {
     void chrome.storage.local
-      .get(REWARDS_KEY)
+      .get([REWARDS_KEY, REWARDS_SEEN_KEY])
       .then((stored) => {
         applyRewards(stored[REWARDS_KEY]);
-        if (cardRewards.enabled) scheduleRender();
+        hintRewards = !stored[REWARDS_KEY] && !stored[REWARDS_SEEN_KEY];
+        if (cardRewards.enabled || hintRewards) scheduleRender();
       })
       .catch(() => {
         /* Local rewards are optional. */
@@ -835,6 +846,10 @@ async function init(): Promise<void> {
 
 function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>, areaName: string): void {
   if (areaName !== "local") return;
+  if (changes[REWARDS_SEEN_KEY] || changes[REWARDS_KEY]) {
+    hintRewards = false;
+    scheduleRender();
+  }
   if (changes[REWARDS_KEY]) {
     applyRewards(changes[REWARDS_KEY].newValue);
     scheduleRender();
@@ -1225,6 +1240,7 @@ function scheduleRenderTick(): void {
   const cacheKey = currentPanelComparisonCacheKey(mode);
   if (!pageKey || mode !== "booking") removeBookingInsight();
   const pageKeyChanged = state.pageKey !== pageKey;
+  if (pageKeyChanged) charges.clear();
   if (pageKey) {
     transientEmptyPageKeyStartedAt = 0;
     clearTransientEmptyPageKeyTimer();
@@ -1645,7 +1661,9 @@ function renderInlineBookingComparison(): void {
         source.some((r) =>
           r.options.some((o) => {
             const rule = rewardRule(cardRewards, o);
-            return rule.unit !== "cash" && (o.currency !== "USD" || rule.currency !== "USD");
+            return (
+              rule.unit !== "cash" && (o.currency !== rule.currency || rule.currency !== (rule.valueCurrency ?? "USD"))
+            );
           }),
         )
       ) {
@@ -1656,7 +1674,9 @@ function renderInlineBookingComparison(): void {
         });
       }
       const rewards =
-        cardRewards.enabled && source.length ? rewardMarkets(source, cardRewards, rewardRates, sortByRewardCost) : null;
+        cardRewards.enabled && source.length
+          ? rewardMarkets(source, cardRewards, rewardRates, sortByRewardCost, charges)
+          : null;
       const compare = (a: CountryResult, b: CountryResult) =>
         rewards?.effective
           ? rewards.score(a) - rewards.score(b) || compareCountryResultDisplayOrder(a, b)
@@ -1735,14 +1755,32 @@ function renderInlineBookingComparison(): void {
           ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length }))}</summary>${markets.slice(visibleCount).join("")}</details>`
           : "";
       return {
-        controls: (rewards?.controls ?? "") + editor + action,
+        controls:
+          (rewards?.controls ??
+            (hintRewards
+              ? '<span class="reward-hint"><button data-setup>Set up rewards</button><button data-dismiss aria-label="Dismiss rewards hint">×</button></span>'
+              : "")) +
+          editor +
+          action,
         results: escapeHtml(state.error) + renderComparisonNotice() + markets.slice(0, visibleCount).join("") + more,
       };
     },
     (root) => {
       installPanelDelegates(root);
+      root.addEventListener("click", (event) => {
+        if (!(event.target instanceof HTMLButtonElement)) return;
+        if (event.target.hasAttribute("data-setup")) sendRuntimeMessage({ command: "openOptionsPage" });
+        if (event.target.hasAttribute("data-dismiss")) void chrome.storage.local.set({ [REWARDS_SEEN_KEY]: true });
+      });
       root.addEventListener("change", (event) => {
         const input = event.target;
+        if (input instanceof HTMLSelectElement && input.dataset.charge) {
+          const key = input.dataset.charge;
+          if (input.value === "local" || input.value === "foreign") charges.set(key, input.value);
+          else charges.delete(key);
+          renderInlineBookingComparison();
+          root.querySelector<HTMLSelectElement>(`[data-charge="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+        }
         if (input instanceof HTMLSelectElement && input.dataset.role === "reward-sort") {
           sortByRewardCost = input.value === "cost";
           renderInlineBookingComparison();

@@ -827,3 +827,38 @@ button.secondary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.reward-region {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #526379;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.reward-region.welcome {
+  margin: 14px 0 0;
+}
+.reward-region.welcome span {
+  flex: 1 1 230px;
+}
+.reward-region :is(button, select) {
+  font: inherit;
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+.reward-region button {
+  background: #1759b6;
+  color: white;
+  border: 0;
+  cursor: pointer;
+}
+.reward-region button.secondary {
+  background: #eff4fa;
+  color: #1759b6;
+}
+@media (min-width: 881px) {
+  .reward-fields.advanced {
+    grid-template-columns: minmax(150px, 1.5fr) repeat(5, minmax(0, 1fr));
+  }
+}
