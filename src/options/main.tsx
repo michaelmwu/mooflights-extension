@@ -1,3 +1,4 @@
+import { CardRewardsSettings } from "./CardRewardsSettings";
 import "../shared/firefoxChromeCompat";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -296,6 +297,7 @@ function Options(): React.ReactElement {
         <span>{saved ? t("saved") : " "}</span>
       </header>
 
+      <CardRewardsSettings />
       <MooAccountPanel t={t} />
       <section className="community-card" aria-labelledby="community-heading">
         <div className="community-heading">

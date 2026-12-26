@@ -95,6 +95,58 @@ export function updateBookingInsight(
         .offer .fee > summary {grid-area:2/1/3/-1;justify-self:start}
       }
       .fee > summary {grid-area:1/3;justify-self:start;font-size:14px;text-decoration:underline}
+      .reward-hint {display:flex;background:var(--wash);border-radius:20px}
+      .reward-hint button {font-size:13px;color:var(--accent);border:0;padding:5px 8px}
+      .reward-math select {font:inherit;max-width:100%;padding:2px 6px}
+      .reward-sort {font-size:13px;padding:5px 8px;background:var(--wash);border-color:transparent}
+      .result:has(.rewarded) {position:relative}
+      .result[open]:has(.rewarded) .market-row > :is(small,b) {display:none}
+      .result[open]:has(.rewarded) .market-row {grid-template-columns:1fr}
+      .result[open]:has(.reward-summary) > summary {margin-inline-end:13rem}
+      .reward-summary > summary {position:absolute;inset-inline-end:0;top:0;height:40px;max-width:13rem;display:flex;align-items:center;gap:10px;padding-inline:5px;white-space:nowrap;font-size:13px}
+      .reward-summary > summary strong {overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--lowest)}
+      .reward-summary > summary span {color:var(--accent)}
+      .reward-summary > summary::after {content:"";width:5px;height:5px;flex:none;border:solid var(--accent);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin-bottom:3px}
+      .reward-math {font-size:13px;line-height:1.55;background:var(--wash);border-radius:8px;padding:6px 10px;margin-bottom:5px;overflow-wrap:anywhere}
+      .offer-list.rewarded {grid-template-columns:fit-content(28%) auto minmax(0,1fr) max-content max-content;margin-inline-start:18px;padding:0;border:0;column-gap:10px;font-variant-numeric:tabular-nums}
+      .rewarded .offer {padding:2px 8px;border-radius:6px}
+      .rewarded .offer a {text-decoration:none}
+      .rewarded .offer a:hover {text-decoration:underline}
+      .rewarded .offer > span small {font-size:11px;padding:1px 4px;background:var(--wash);border-radius:4px}
+      .rewarded .offer > b {grid-area:1/4;font-weight:400}
+      .rewarded .offer .fee > summary {grid-area:1/2;font-size:13px}
+      .rewarded .reward-winner {background:color-mix(in srgb,var(--lowest) 9%,transparent)}
+      .reward-total {grid-area:1/5;text-align:end;white-space:nowrap;font-size:15px;font-weight:600}
+      .reward-total::before,.market-price .net-price::before {content:"→";margin-inline-end:8px;opacity:.65;font-weight:400}
+      .reward-winner .reward-total {color:var(--lowest)}
+      .reward-detail {grid-area:1/3;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+      .market-price .net-price {font-size:14px;margin-inline-start:8px}
+      .market-price:has(.net-price) {text-align:end}
+      @container(max-width:50rem){
+        header:has(.reward-sort,.reward-hint) {padding-inline:10px;column-gap:8px}
+        header:has(.reward-sort,.reward-hint) .headline {gap:10px}
+        .tools:has(.reward-sort,.reward-hint) {gap:4px;font-size:12px}
+        .tools .reward-sort,.tools:has(.reward-sort,.reward-hint) .editor > summary {font-size:12px;padding-inline:5px}
+        .tools:has(.reward-sort,.reward-hint) .wide {min-inline-size:0;padding-inline:9px}
+      }
+      @container(max-width:40rem){
+        header:has(.reward-sort,.reward-hint) .headline {font-size:14px}
+        .result[open]:has(.reward-summary) > summary {margin-inline-end:8.5rem}
+        .reward-summary > summary {max-width:8.5rem;gap:6px}
+        .reward-summary > summary span,.rewarded .reward-detail:has(+ .reward-total) {display:none}
+        .offer-list.rewarded {grid-template-columns:minmax(0,1fr) max-content max-content;margin-inline-start:0;column-gap:7px}
+        .rewarded .offer > b {grid-area:1/2;font-size:13px}
+        .rewarded .reward-total {grid-area:1/3;font-size:14px}
+        .rewarded .offer .fee > summary,.rewarded .reward-detail {grid-area:auto/1/auto/-1}
+        .result:has(.rewarded) .market:has(.current-market) {display:flex;gap:5px}
+        .result:not([open]):has(.rewarded) .current-market {display:none}
+        .market-row:has(.net-price) {grid-template-columns:minmax(0,1fr) auto}
+        .market-row:has(.net-price) > small {display:none}
+      }
+      @container(max-width:22rem){
+        .result[open]:has(.rewarded) .current-market {display:none}
+        .tools:has(.reward-sort,.reward-hint) .wide {padding-inline:5px}
+      }
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
       .fee-body {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;
         min-width:0;max-width:70ch;margin:3px 0 6px 12px;padding:4px 10px;border-inline-start:2px solid var(--line);
