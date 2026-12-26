@@ -1698,7 +1698,8 @@ function renderInlineBookingComparison(): void {
             const disclosure = terms?.length
               ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`
               : "";
-            return `<div class="offer"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${market ? rewardDetail(option, market.estimates.get(option), escapeHtml) : ""}${disclosure}</div>`;
+            const winner = market?.comparison && market.comparison.difference !== 0 && option === market.sorted[0];
+            return `<div class="offer${winner ? " reward-winner" : ""}"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}${market?.estimates.has(option) ? " fare" : ""}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${market ? rewardDetail(option, market.estimates.get(option), escapeHtml) : ""}${disclosure}</div>`;
           })
           .join("");
         const countryLink = /^https?:\/\//i.test(result.url) ? escapeHtml(result.url) : "";
@@ -1721,7 +1722,7 @@ function renderInlineBookingComparison(): void {
           ? `<a class="market-row" href="${countryLink}" target="_blank" rel="noopener noreferrer" title="${countryLabel} · ${country}" aria-label="${countryLabel} · ${country}${best ? ` · ${escapeHtml(best.provider)} · ${escapeHtml(best.priceText)}` : ""}${netLabel ? ` · ${netLabel}` : ""}" ${lowest ? `aria-description="${lowestHint}"` : ""}>${cells}</a>`
           : `<span class="market-row">${cells}</span>`;
         return `<details class="result" data-key="market:${escapeHtml(result.country)}"><summary aria-label="${escapeHtml(translate("sellerDetails"))} · ${country}"><span class="market-toggle" aria-hidden="true"></span>${marketRow}</summary>
-          ${rewards?.summary(result, escapeHtml) ?? ""}<div class="offer-list">${offers}</div></details>`;
+          ${rewards?.summary(result, escapeHtml) ?? ""}<div class="offer-list${market ? " rewarded" : ""}">${offers}</div></details>`;
       });
       const more =
         markets.length > visibleCount

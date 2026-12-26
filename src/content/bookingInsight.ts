@@ -95,19 +95,43 @@ export function updateBookingInsight(
         .offer .fee > summary {grid-area:2/1/3/-1;justify-self:start}
       }
       .fee > summary {grid-area:1/3;justify-self:start;font-size:14px;text-decoration:underline}
-      .reward-sort,.reward-summary {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;font-size:13px;padding:6px 0}
-      .reward-sort small {font-size:13px}
-      .reward-summary {margin:0 0 6px 18px;padding:8px 10px;border-radius:6px;background:var(--wash);overflow-wrap:anywhere}
+      .reward-sort,.reward-summary > summary {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:8px 0}
+      .reward-sort {padding:6px 8px 10px;flex-wrap:wrap}
+      .reward-sort > span {font-weight:500}
+      .reward-sort select {margin-inline-start:4px;padding:5px 10px;border-radius:8px;background:var(--wash);border:0}
+      .result[open]:has(.rewarded) .market-row > :is(small,b) {display:none}
+      .result[open]:has(.rewarded) .market-row {grid-template-columns:1fr}
+      .reward-summary {margin:0 0 6px}
+      .reward-summary > summary {padding:4px 12px 6px;overflow-wrap:anywhere}
+      .reward-summary > summary strong {font-size:14px;font-weight:600}
+      .reward-summary > summary span {color:var(--accent);white-space:nowrap}
+      .reward-summary > summary span::after {content:"";display:inline-block;width:5px;height:5px;margin:0 2px 3px 7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+      .reward-summary[open] > summary span::after {transform:rotate(225deg);margin-bottom:0}
+      .reward-math {font-size:13px;line-height:1.65;background:var(--wash);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}
+      .offer-list.rewarded {display:block;margin:0 0 6px;padding:0;border:0;font-variant-numeric:tabular-nums}
+      .rewarded .offer {grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;border-radius:10px;padding:10px 12px;align-items:baseline}
+      .rewarded .offer > span {font-size:15px;font-weight:500}
+      .rewarded .offer a {text-decoration:none}
+      .rewarded .offer a:hover {text-decoration:underline}
+      .rewarded .offer > span small {padding:2px 6px;margin-inline-start:3px;background:var(--wash);border-radius:5px}
+      .rewarded .offer:has(.reward-total) > b {grid-area:2/2;font-size:12px;font-weight:400;opacity:.76}
+      .rewarded .offer .fee > summary {grid-area:3/1/4/-1;font-size:13px}
+      .rewarded .reward-winner {background:color-mix(in srgb,var(--lowest) 9%,transparent)}
+      .reward-detail span {white-space:nowrap}
+      .result[open]:has(.rewarded) .market:has(.current-market) {display:flex;gap:6px;flex-wrap:wrap}
+      .reward-total {grid-area:1/2;text-align:end;font-size:16px;font-weight:600}
+      .reward-winner .reward-total {color:var(--lowest)}
+      .reward-detail {grid-area:2/1;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.45}
+      .market-price .net-price {display:block;font-size:12px;text-align:end}
+      .market-price:has(.net-price) {text-align:end}
       @container(max-width:30rem){
-        .offer-list:has(.reward-detail) {grid-template-columns:minmax(0,1fr) auto}
         .market-row:has(.net-price) {grid-template-columns:minmax(0,1fr) auto;gap:2px 8px}
         .market-row:has(.net-price) .current-market {justify-self:start}
         .market-row:has(.net-price) > small {grid-area:2/1}
         .market-row:has(.net-price) > b {grid-area:1/2/3/3}
+        .rewarded .offer {padding:9px 8px;column-gap:6px}
+        .reward-summary > summary {padding-inline:8px}
       }
-      .reward-detail {grid-column:1/-1;min-width:0;white-space:normal;padding:3px 0 7px;overflow-wrap:anywhere;font-size:13px;opacity:1}
-      .market-price .net-price {display:block;font-size:12px;text-align:end}
-      .market-price:has(.net-price) {text-align:end}
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
       .fee-body {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;
         min-width:0;max-width:70ch;margin:3px 0 6px 12px;padding:4px 10px;border-inline-start:2px solid var(--line);

@@ -606,15 +606,156 @@ button.secondary {
   padding: 0;
   min-width: 0;
 }
-.reward-settings .reward-rule,
-.airline-rule {
-  margin: 18px 0;
+.reward-settings {
+  border-radius: 14px;
+  padding: 20px 22px;
+  box-shadow: 0 2px 5px #16203306;
 }
-.reward-rule legend {
-  font-size: 15px;
+.reward-heading,
+.reward-toggle,
+.reward-save,
+.airline-rule > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.reward-heading {
+  justify-content: space-between;
+}
+.reward-heading h2 {
+  margin: 0;
+}
+.reward-toggle {
+  color: #475569;
+  font-size: 13px;
+  cursor: pointer;
+}
+.reward-toggle input {
+  appearance: none;
+  margin: 0;
+  padding: 3px;
+  min-height: 0;
+  width: 36px;
+  height: 21px;
+  border: none;
+  border-radius: 20px;
+  background: #94a3b8;
+  cursor: pointer;
+}
+.reward-toggle input:before {
+  display: block;
+  content: "";
+  height: 15px;
+  width: 15px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px #0003;
+}
+.reward-toggle input:checked {
+  background: #195dc9;
+}
+.reward-toggle input:checked:before {
+  transform: translateX(15px);
+}
+.reward-list {
+  margin: 16px 0 8px;
+  border: 1px solid #dce4ef;
+  border-radius: 12px;
+}
+.reward-rule ~ .reward-rule {
+  border-top: 1px solid #e2e8f0;
+}
+.reward-rule summary {
+  display: grid;
+  grid-template-columns: 155px minmax(0, 1fr) auto 50px;
+  gap: 12px;
+  align-items: center;
+  cursor: pointer;
+  padding: 15px 16px;
+  min-height: 56px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+}
+.reward-rule summary::-webkit-details-marker {
+  display: none;
+}
+.reward-rule summary:hover,
+.reward-rule[open] {
+  background: #f6f9fe;
+}
+.reward-rule[open] {
+  border-radius: 10px;
+}
+.reward-rule .reward-description span {
+  color: #526379;
+}
+.reward-edit,
+.reward-settings .add-airline {
   font-weight: 600;
-  padding: 0;
-  margin-bottom: 8px;
+  color: #185abc;
+  font-size: 13px;
+}
+.reward-edit {
+  grid-column: 4;
+  text-align: right;
+}
+.reward-return {
+  color: #096444;
+  background: #e5f6ee;
+  font-weight: 600;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.reward-return.variable {
+  color: #475569;
+  background: #edf1f7;
+}
+.reward-editor {
+  padding: 0 16px 16px;
+}
+.airline-rule > div {
+  margin-bottom: 10px;
+  align-items: end;
+}
+.reward-settings .add-airline {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 8px 0;
+}
+.reward-settings .add-airline:hover {
+  text-decoration: underline;
+}
+.reward-rule .secondary {
+  font-size: 13px;
+  color: #185abc;
+  border-color: #cbd5e1;
+}
+
+@media (max-width: 760px) {
+  .reward-rule summary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 5px 10px;
+    padding: 12px;
+  }
+  .reward-description {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 13px;
+  }
+  .reward-edit {
+    grid-column: 3;
+  }
+  .reward-editor {
+    padding: 0 12px 12px;
+  }
+  .reward-settings {
+    padding: 16px;
+  }
 }
 .reward-fields {
   display: grid;
@@ -639,31 +780,22 @@ button.secondary {
   color: #162033;
   background: white;
 }
-.reward-note,
-.reward-save,
-.airline-rule > div:first-child {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
 .reward-note {
-  font-size: 13px;
+  font-size: 12px;
   color: #475569;
   margin-top: 8px;
 }
-.reward-note strong {
-  color: #08734d;
-}
-.airline-rule,
 .reward-save {
-  border-top: 1px solid #e2e8f0;
-  padding-top: 16px;
-}
-.reward-save {
-  margin-top: 16px;
-  color: #475569;
+  color: #526379;
   font-size: 13px;
+  justify-content: space-between;
+}
+.reward-status {
+  display: flex;
+  align-items: center;
+  flex-direction: row-reverse;
+  gap: 12px;
+  margin-inline-start: auto;
 }
 .reward-save button {
   font: inherit;
@@ -680,7 +812,7 @@ button.secondary {
   color: #475569;
   cursor: default;
 }
-@media (max-width: 820px) {
+@media (max-width: 880px) {
   .reward-fields,
   .reward-fields.advanced {
     grid-template-columns: repeat(4, minmax(0, 1fr));
