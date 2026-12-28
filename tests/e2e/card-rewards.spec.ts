@@ -166,6 +166,10 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   await panel.getByText("Details").click();
   const charge = panel.getByLabel("Charge currency for ANA");
   await expect(panel.locator(".offer").last()).toContainText("$910.00");
+  await expect(panel.locator(".reward-math")).toContainText("JPY charge ≈$910.00 · Other ≈$945.00");
+  await expect(page.locator(".mooflights-net").last()).toHaveAttribute("title", /Other ≈\$945.00/);
+  await page.mouse.move(0, 0);
+  await panel.screenshot({ path: ".context/qa/card-reward-scenarios.png" });
   await charge.selectOption("foreign");
   await expect(panel.locator(".reward-math")).toContainText("$35.00 FX fee");
   await expect(panel.locator(".offer").last()).toContainText("$945.00");

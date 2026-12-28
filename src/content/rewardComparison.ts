@@ -5,6 +5,7 @@ import {
   displayPointValue,
   estimateReward,
   type RewardEstimate,
+  type RewardRule,
   rewardRule,
   rewardUnit,
 } from "../shared/cardRewards";
@@ -41,6 +42,14 @@ export function rewardDetail(
 export const chargeKey = (country: string, offer: BookingOption) =>
   JSON.stringify([country, offer.provider, offer.isDirect, offer.price, offer.currency]);
 
+function chargeScenarios(offer: BookingOption, rule: RewardRule, rates: Record<string, number>, charge?: Charge) {
+  if (charge || (!rule.feePercent && rule.foreignRate === undefined)) return "";
+  const local = estimateReward(offer, rule, rates, "local");
+  const foreign = estimateReward(offer, rule, rates, "foreign");
+  const cost = (result: RewardEstimate | null) => (result ? money(result.cost, offer.currency) : "unavailable");
+  return `${rule.currency} charge ≈${cost(local)} · Other ≈${cost(foreign)}`;
+}
+
 // Shadow text stays out of Google's price text and our subsequent fare parses.
 export function annotatePrice(
   price: Element,
@@ -65,11 +74,7 @@ export function annotatePrice(
     offer.isDirect ? "Airline direct" : "Agency",
     rule.label,
     `−${money(result.value, offer.currency)} rewards`,
-    result.fee
-      ? `+${money(result.fee, offer.currency)} FX fee`
-      : rule.feePercent && !charge
-        ? "Charge unknown, no fee assumed"
-        : "",
+    result.fee ? `+${money(result.fee, offer.currency)} FX fee` : chargeScenarios(offer, rule, rates, charge),
     `≈${amount} after rewards`,
   ]
     .filter(Boolean)
@@ -116,6 +121,7 @@ export function rewardMarkets(
   const summary = (result: CountryResult, escapeText: (text: string) => string) => {
     const market = byCountry.get(result.country);
     if (!market) return "";
+    let uncertain = false;
     const math = result.options
       .map((offer) => {
         const estimate = market.estimates.get(offer);
@@ -123,13 +129,14 @@ export function rewardMarkets(
         const fee = estimate?.fee;
         const id = chargeKey(result.country, offer);
         const charge = charges.get(id);
+        if (!charge && (rule.feePercent || rule.foreignRate !== undefined)) uncertain = true;
         const selector =
           rule.feePercent || rule.foreignRate !== undefined
             ? ` <select data-charge="${escapeText(id)}" aria-label="Charge currency for ${escapeText(offer.provider)}">
           <option value="">Charge unknown</option>
           <option value="local" ${charge === "local" ? "selected" : ""}>Charged in ${rule.currency}</option>
           <option value="foreign" ${charge === "foreign" ? "selected" : ""}>Non-${rule.currency} charge</option>
-        </select> ${fee ? `+ ${money(fee, offer.currency)} FX fee` : !charge ? "Base rate, no fee" : ""}`
+        </select> ${fee ? `+ ${money(fee, offer.currency)} FX fee` : chargeScenarios(offer, rule, rates, charge)}`
             : "";
         if (!estimate)
           return selector ? `<div>${escapeText(offer.provider)} · Estimate unavailable ${selector}</div>` : "";
@@ -161,7 +168,7 @@ export function rewardMarkets(
     }
     return `<details class="reward-summary" data-key="rewards:${escapeText(result.country)}">
       <summary aria-label="Details · ${verdict}"><strong>${shortVerdict || verdict}</strong><span>Details</span></summary>
-      <div class="reward-math">${threshold ? `<strong>${verdict}</strong>` : ""}${threshold}${math}<div>Estimates depend on merchant coding and card limits.</div></div></details>`;
+      <div class="reward-math">${threshold ? `<strong>${verdict}</strong>` : ""}${threshold}${math}<div>${uncertain ? "Unknown charges use the base rate without fees. Check the currency at checkout." : "Estimates depend on merchant coding and card limits."}</div></div></details>`;
   };
   const controls = `<select class="reward-sort" aria-label="Sort by" title="Sort by cash price or estimated cost after rewards" data-role="reward-sort" ${sortable ? "" : "disabled"}><option value="cash">Cash price</option><option value="cost" ${effective ? "selected" : ""}>After rewards</option></select>`;
   return { display, byCountry, score, summary, controls, effective };

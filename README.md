@@ -38,7 +38,7 @@ Choose an editable example for the US, Japan, Australia, Singapore, Hong Kong, C
 
 Google Flights booking rows show the estimated cost beside the original price. Hover over the estimate for a breakdown. Expand a country to compare sellers. Cash price is the default sort. **After rewards** ranks by quoted price plus any confirmed foreign fee minus estimated reward value, rounded to the fare currency. Open **Details** for the points calculation and break-even price, the direct fare that matches the agency’s estimated cost. If a required exchange rate is unavailable, cash prices still work.
 
-For rules with foreign rates or fees, use **Details** to confirm whether each seller charges in the card’s billing currency. The ANA Amex Premium preset includes [Amex Japan’s 3.5% fee](https://www.americanexpress.com/ja-jp/support/guide/foreign-currency-transactions-fees/). Unknown charges use the base rate and no fee. Neither the search country nor the displayed currency determines the charge. Confirmation resets on reload or a new itinerary.
+For rules with foreign rates or fees, use **Details** to confirm whether each seller charges in the card’s billing currency. The ANA Amex Premium preset includes [Amex Japan’s 3.5% fee](https://www.americanexpress.com/ja-jp/support/guide/foreign-currency-transactions-fees/). For unknown charges, Details previews both possible costs. Ranking uses the base rate and no fee until you confirm. Neither the search country nor the displayed currency determines the charge. Confirmation resets on reload or a new itinerary.
 
 ![Direct and agency fares after card rewards](./docs/assets/card-reward-comparison.png)
 
