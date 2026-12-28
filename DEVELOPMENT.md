@@ -154,9 +154,9 @@ bun run release:verify
 - `CI`: runs on pull requests and pushes to `main`; installs with Bun, runs Biome, typecheck, tests, and production build.
 - `Release Extension Package`: runs manually or on `v*` tags; verifies the repo, checks the release tag matches the extension version when provided, builds versioned Chrome `artifacts/mooflights-*.zip` and `artifacts/mooflights-*.crx` packages plus the Firefox `artifacts/mooflights-firefox-*.xpi` package, uploads the package artifacts, generates GitHub release notes from the tag history, and attaches the packages to a single GitHub release for that source version. Manual runs can omit `release_tag` to build only, use the default `next_patch` strategy to package the next unused patch version as a build artifact, choose `next_minor` for a `0.1.0`-style bump, or provide an existing `vX.Y.Z` tag to create/update a draft release.
 
-- `Chrome Web Store Submission`: runs on demand for an existing published GitHub release. It downloads the release's Chrome ZIP, verifies the archive and manifest version, and defaults to a dry run.
+- `Chrome Web Store Submission`: verifies the released Chrome ZIP and manifest version. Manual runs default to a dry run.
 
-Neither workflow needs backend secrets. The extension build must not read `.env`. Release workflows that enable Moo
+These workflows do not need backend secrets. The extension build must not read `.env`. Release workflows that enable Moo
 Account use repository variables `MOOFLIGHTS_AUTH_ISSUER` and `MOOFLIGHTS_AUTH_AUDIENCE` for both browsers.
 Set `MOOFLIGHTS_AUTH_CLIENT_ID` to the Chrome public client ID and `MOOFLIGHTS_FIREFOX_AUTH_CLIENT_ID` to the
 Firefox public client ID. For a local Firefox review archive, pass the released Firefox client ID as
@@ -182,6 +182,8 @@ For live submissions, GitHub Actions uses a short-lived OAuth token for a dedica
 
    - `CHROME_WEBSTORE_PUBLISHER_ID`
    - `CHROME_WEBSTORE_EXTENSION_ID`
+
+Set the repository variable `CHROME_WEBSTORE_AUTO_SUBMIT` to `true` to submit each new stable release for Google review and publish on approval. Push a `vX.Y.Z` tag to package and release both browsers, or publish a prepared GitHub draft with the assets attached. The packaging workflow dispatches submissions directly when it publishes a new stable release. A manually published release uses the published event. Both paths dispatch the Chrome workflow on `main` to match the OIDC policy. Drafts, prereleases and package-only runs skip automatic submission. Set the variable to `false` to pause future dispatches. Firefox has its own switch below.
 
 In **Actions → Chrome Web Store Submission → Run workflow**, select `main`, enter the published tag, and leave **dry_run** enabled for the first run. For a live run, disable **dry_run** and choose `DEFAULT_PUBLISH` to publish after Google approves the submission or `STAGED_PUBLISH` to publish later. Enable **upload_only** to upload without submitting for review.
 

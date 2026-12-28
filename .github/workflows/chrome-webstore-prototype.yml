@@ -1,6 +1,8 @@
 name: Chrome Web Store Submission
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -32,13 +34,28 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: chrome-webstore-submission
-  cancel-in-progress: false
-
 jobs:
+  dispatch:
+    name: Queue Chrome submission on main
+    if: github.event_name == 'release' && !github.event.release.prerelease && vars.CHROME_WEBSTORE_AUTO_SUBMIT == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Dispatch Chrome submission
+        run: |
+          gh workflow run chrome-webstore-prototype.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f release_tag="$RELEASE_TAG" -f dry_run=false -f publish_type=DEFAULT_PUBLISH
+
   submit:
     name: Verify release and submit
+    if: github.event_name == 'workflow_dispatch'
+    concurrency:
+      group: chrome-webstore-submission
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -72,8 +89,8 @@ jobs:
             echo "::error::Enter a release tag like v0.0.11."
             exit 1
           fi
-          if [[ "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" != false ]]; then
-            echo "::error::The release must be published."
+          if [[ "$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" != false ]]; then
+            echo "::error::The release must be published and stable."
             exit 1
           fi
           asset="mooflights-${RELEASE_TAG#v}.zip"
