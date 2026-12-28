@@ -1,3 +1,4 @@
+import { claimSetupHint, setupText } from "../shared/setupHint";
 import "../shared/firefoxChromeCompat";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -19,10 +20,8 @@ import { DEFAULT_SETTINGS, loadSettings, mergeSettings, patchSettings, SETTINGS_
 import { ticketDisclosures, visibleFareStatements } from "../shared/ticketTerms";
 import { TRAVEL_WITH_MOO_URL } from "../shared/travelWithMoo";
 import type { ExtensionSettings } from "../shared/types";
-import { CommunityIcon } from "../ui/CommunityIcon";
 import { FLIGHT_SITES, readActiveFlightTab, requestPanelStatus, type SupportedTab } from "./tabContext";
 import "./popup.css";
-import "../ui/communityConsent.css";
 
 const PRIVACY_URL = "https://github.com/michaelmwu/mooflights-extension/blob/main/PRIVACY.md";
 const ISSUES_URL = "https://github.com/michaelmwu/mooflights-extension/issues/new";
@@ -30,7 +29,8 @@ const ISSUES_URL = "https://github.com/michaelmwu/mooflights-extension/issues/ne
 function Popup(): React.ReactElement {
   const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
   const [settingsLoading, setSettingsLoading] = useState(true);
-  const [promptDecision, setPromptDecision] = useState<string | null>(null);
+  const [showSetup, setShowSetup] = useState(false);
+  const setup = setupText(settings.language);
   const [nativeDataConsent, setNativeDataConsent] = useState<boolean | null>(null);
   const [flightTab, setFlightTab] = useState<SupportedTab | null>();
   const [sharingAvailable, setSharingAvailable] = useState<boolean | null>(null);
@@ -43,24 +43,13 @@ function Popup(): React.ReactElement {
   useEffect(() => {
     let active = true;
     let settingsChanged = false;
-    let decisionChanged = false;
-    void Promise.all([
-      loadSettings(),
-      chrome.storage.local.get(COMMUNITY_PROMPT_KEY),
-      supportsNativeDataConsent().catch(() => null),
-    ])
-      .then(([nextSettings, stored, nativeConsent]) => {
+
+    void Promise.all([loadSettings(), claimSetupHint(), supportsNativeDataConsent().catch(() => null)])
+      .then(([nextSettings, show, nativeConsent]) => {
         if (!active) return;
         if (!settingsChanged) setSettings(nextSettings);
         setNativeDataConsent(nativeConsent);
-        if (!decisionChanged)
-          setPromptDecision(
-            nativeConsent === null
-              ? null
-              : typeof stored[COMMUNITY_PROMPT_KEY] === "string"
-                ? stored[COMMUNITY_PROMPT_KEY]
-                : "",
-          );
+        setShowSetup(show);
       })
       .catch(() => {
         /* The popup's local tools remain available if consent state cannot load. */
@@ -71,11 +60,6 @@ function Popup(): React.ReactElement {
 
     function handleStorageChange(changes: Record<string, chrome.storage.StorageChange>, areaName: string): void {
       if (areaName !== "local") return;
-      if (changes[COMMUNITY_PROMPT_KEY]) {
-        decisionChanged = true;
-        const decision = changes[COMMUNITY_PROMPT_KEY].newValue;
-        setPromptDecision(typeof decision === "string" ? decision : "");
-      }
       if (changes[SETTINGS_KEY]) {
         settingsChanged = true;
         setSettings(mergeSettings(changes[SETTINGS_KEY].newValue));
@@ -186,10 +170,10 @@ function Popup(): React.ReactElement {
     }
   }
 
-  async function dismissPrompt(): Promise<void> {
+  async function recordSharingDecision(): Promise<void> {
     try {
       await chrome.storage.local.set({ [COMMUNITY_PROMPT_KEY]: COMMUNITY_CONSENT_VERSION });
-      setPromptDecision(COMMUNITY_CONSENT_VERSION);
+      setShowSetup(false);
     } catch {
       setSharingError(t("historySaveFailed"));
     }
@@ -212,20 +196,13 @@ function Popup(): React.ReactElement {
         communityHistory: { enabled: true, consentVersion: COMMUNITY_CONSENT_VERSION, baseUrl },
       });
       setSettings(next);
-      await dismissPrompt();
+      await recordSharingDecision();
     } catch {
       setSharingError(t("historyPermissionDenied"));
     } finally {
       setSharingBusy(false);
     }
   }
-
-  const showPrompt =
-    !settingsLoading &&
-    nativeDataConsent !== null &&
-    promptDecision === "" &&
-    !settings.communityHistory.enabled &&
-    settings.communityHistory.consentVersion !== COMMUNITY_CONSENT_VERSION;
 
   return (
     <main aria-busy={settingsLoading}>
@@ -283,45 +260,59 @@ function Popup(): React.ReactElement {
         </section>
       )}
 
-      {showPrompt && (
-        <section className="community-card community-prompt" aria-labelledby="community-prompt-heading">
-          <div className="community-heading">
-            <CommunityIcon />
-            <h2 id="community-prompt-heading">{t("historyPromptTitle")}</h2>
-          </div>
-          <p className="community-description">{t("historyPromptBenefits")}</p>
-          <p className="community-disclosure">{t("historyPromptDisclosure")}</p>
-          <div className="community-prompt-actions">
-            <button type="button" disabled={sharingBusy} onClick={() => void enableSharing()}>
-              {t("historyEnable")}
-            </button>
-            <button type="button" className="secondary" disabled={sharingBusy} onClick={() => void dismissPrompt()}>
-              {t("historyDecline")}
-            </button>
-          </div>
-          <div className="community-footer">
-            <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
-              {t("historyDetails")}
-            </a>
-          </div>
-          {sharingError && (
-            <p className="community-message" role="status">
-              {sharingError}
-            </p>
-          )}
+      {showSetup && (
+        <section className="setup-hint">
+          <button className="setup-close" type="button" aria-label={setup.close} onClick={() => setShowSetup(false)}>
+            ×
+          </button>
+          <strong>{setup.title}</strong>
+          <p>{setup.description}</p>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => {
+              setShowSetup(false);
+              void chrome.runtime.sendMessage({ command: "openOptionsPage" });
+            }}
+          >
+            {setup.review} →
+          </button>
         </section>
       )}
-
-      {!settingsLoading && !showPrompt && sharingAvailable !== null && (
+      {!settingsLoading && sharingAvailable !== null && (
         <section className="sharing-status" aria-live="polite">
           <div>
-            <span>{t(sharingAvailable ? "historySharingOn" : "historySharingOff")}</span>
-            {settings.communityHistory.enabled && (
+            <span>
+              {t(
+                sharingAvailable
+                  ? "historySharingOn"
+                  : settings.communityHistory.enabled
+                    ? "sharingPermissionNeeded"
+                    : "historySharingOff",
+              )}
+            </span>
+            {sharingAvailable ? (
               <button type="button" className="text-button" disabled={sharingBusy} onClick={() => void pauseSharing()}>
                 {t("popupPauseSharing")}
               </button>
+            ) : (
+              <button
+                type="button"
+                className="text-button"
+                aria-describedby="sharing-benefits"
+                disabled={sharingBusy || nativeDataConsent === null}
+                onClick={() => void enableSharing()}
+              >
+                {t("historyEnable")}
+              </button>
             )}
           </div>
+          {!sharingAvailable && <p id="sharing-benefits">{t("popupSharingBenefit")}</p>}
+          {!sharingAvailable && settings.communityHistory.enabled && (
+            <button type="button" className="text-button" disabled={sharingBusy} onClick={() => void pauseSharing()}>
+              {t("popupPauseSharing")}
+            </button>
+          )}
           {sharingError && (
             <p className="community-message" role="status">
               {sharingError}

@@ -288,7 +288,7 @@ test("prepares no deletion session or network request when this installation has
   expect(await extensionServiceWorker.evaluate(() => (globalThis as any).managementFetches)).toEqual([]);
   const popup = await openExtensionPage("popup/index.html");
   await expect(popup.locator("main")).toHaveAttribute("aria-busy", "false");
-  await expect(popup.getByRole("region", { name: "Get more from MooFlights" })).toHaveCount(0);
+  await expect(popup.locator(".setup-hint")).toHaveCount(0);
 });
 
 test("accepts deletion preparation only from Options and exposes no contributor credential in its reference", async ({
@@ -346,43 +346,46 @@ test("accepts deletion preparation only from Options and exposes no contributor 
   ).toHaveLength(1);
 });
 
-test("offers sharing on first popup use and remembers a dismissal without opting in", async ({
+test("shows setup once across popup and overlay without opting in", async ({
   openExtensionPage,
   extensionServiceWorker,
+  page,
 }) => {
-  const page = await openExtensionPage("popup/index.html");
-  await page.setViewportSize({ width: 320, height: 600 });
-  const banner = page.getByRole("region", { name: "Get more from MooFlights" });
+  const popup = await openExtensionPage("popup/index.html");
+  await popup.setViewportSize({ width: 320, height: 640 });
+  const banner = popup.locator(".setup-hint");
   await expect(banner).toBeVisible();
-  await expect(
-    banner.getByText("Get fare-class estimates and better country suggestions when history is available."),
-  ).toBeVisible();
-  await expect(
-    banner.getByText("Shares flight comparisons, confirmed ITA fare classes, and basic usage."),
-  ).toBeVisible();
-  const cardBounds = await banner.boundingBox();
-  const toolsBounds = await page.locator(".tab-context").boundingBox();
-  expect(cardBounds && toolsBounds && toolsBounds.y + toolsBounds.height <= cardBounds.y).toBe(true);
-  await page.screenshot({ path: ".context/qa/community-popup.png" });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await banner.getByRole("button", { name: "Continue without sharing" }).click();
+  await expect(popup.getByRole("button", { name: "Enable sharing" })).toBeEnabled();
+  await expect(popup.locator("#sharing-benefits")).toContainText("fare-class estimates");
+  await popup.locator("main").screenshot({ path: ".context/qa/community-popup.png" });
+  await expect(popup.getByRole("button", { name: "Enable sharing" })).toBeInViewport();
+  expect(await popup.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await banner.getByLabel("Dismiss setup").click();
   await expect(banner).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
+  await popup.reload();
+  await expect(popup.getByText("Sharing off")).toBeVisible();
   await expect(banner).toHaveCount(0);
-  await expect(page.getByText("Sharing off", { exact: true })).toBeVisible();
+  await popup.locator("main").screenshot({ path: ".context/qa/community-off.png" });
   const stored = await extensionServiceWorker.evaluate(() =>
-    chrome.storage.local.get(["muTravelSettings", "mooFlightsCommunityPromptDecision"]),
+    chrome.storage.local.get([
+      "muTravelSettings",
+      "mooFlightsCommunityPromptDecision",
+      "mooFlightsComparisonDiagnostics",
+      "mooFlightsCardRewards",
+    ]),
   );
   expect(stored.muTravelSettings?.communityHistory?.enabled).not.toBe(true);
-  expect(stored.mooFlightsCommunityPromptDecision).toBe("community-v3");
-  // A previous dismissal stays respected when consent disclosures change.
-  await extensionServiceWorker.evaluate(() =>
-    chrome.storage.local.set({ mooFlightsCommunityPromptDecision: "community-v2" }),
+  expect(stored.mooFlightsCommunityPromptDecision).toBeUndefined();
+  expect(stored.mooFlightsComparisonDiagnostics).toBeUndefined();
+  expect(stored.mooFlightsCardRewards).toBeUndefined();
+  await page.route("https://www.google.com/travel/flights/booking**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<main><h2>Booking options</h2></main>" }),
   );
-  await page.reload();
-  await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
-  await expect(banner).toHaveCount(0);
+  await page.bringToFront();
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=abc&curr=USD&gl=US");
+  const panel = page.locator("#mooflights-google-flights-panel");
+  await expect(panel.locator(".booking-hint")).toBeVisible();
+  await expect(panel.locator(".setup-hint")).toHaveCount(0);
 });
 
 test("popup requires permission before opting in and updates sharing controls across views", async ({
@@ -390,7 +393,7 @@ test("popup requires permission before opting in and updates sharing controls ac
   extensionServiceWorker,
 }) => {
   const page = await openExtensionPage("popup/index.html");
-  const banner = page.getByRole("region", { name: "Get more from MooFlights" });
+  const banner = page.locator(".sharing-status");
   await expect(banner).toBeVisible();
   await page.evaluate(() => {
     chrome.permissions.request = async () => false;
@@ -408,7 +411,7 @@ test("popup requires permission before opting in and updates sharing controls ac
     };
   });
   await banner.getByRole("button", { name: "Enable sharing" }).click();
-  await expect(banner).toHaveCount(0);
+  await expect(page.getByText("Sharing on", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as any).requestedOrigins)).toEqual(["https://app.mooflights.com/*"]);
   const options = await openExtensionPage("options/index.html");
   const toggle = options.getByRole("checkbox", { name: "Help improve MooFlights" });
@@ -430,9 +433,17 @@ test("popup requires permission before opting in and updates sharing controls ac
       }),
     )
     .toEqual({ baseUrl: "http://localhost:3000", sharing: false });
+  await page.getByRole("button", { name: "Enable sharing" }).click();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText("Sharing on", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.locator("main").screenshot({ path: ".context/qa/community-on.png" });
+  await page.getByRole("button", { name: "Pause sharing" }).click();
+  await expect(toggle).not.toBeChecked();
   await page.reload();
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
-  await expect(banner).toHaveCount(0);
+  await expect(banner.getByRole("button", { name: "Enable sharing" })).toBeVisible();
+  await expect(page.locator(".setup-hint")).toHaveCount(0);
 });
 
 test("does not prompt existing users who have already chosen to turn sharing off", async ({
@@ -448,7 +459,28 @@ test("does not prompt existing users who have already chosen to turn sharing off
   );
   const page = await openExtensionPage("popup/index.html");
   await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
-  await expect(page.getByRole("region", { name: "Get more from MooFlights" })).toHaveCount(0);
+  await expect(page.getByText("Sharing off")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enable sharing" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Pause sharing" })).toHaveCount(0);
+});
+
+test("can restore permission or pause when an enabled installation lost browser access", async ({
+  openExtensionPage,
+  extensionServiceWorker,
+}) => {
+  await extensionServiceWorker.evaluate(() =>
+    chrome.storage.local.set({
+      muTravelSettings: {
+        communityHistory: { enabled: true, consentVersion: "community-v3", baseUrl: "https://app.mooflights.com" },
+      },
+    }),
+  );
+  const popup = await openExtensionPage("popup/index.html");
+  await expect(popup.getByText("Permission needed")).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Enable sharing" })).toBeEnabled();
+  await popup.locator(".sharing-status").screenshot({ path: ".context/qa/community-permission.png" });
+  await popup.getByRole("button", { name: "Pause sharing" }).click();
+  await expect(popup.getByText("Sharing off")).toBeVisible();
 });
 
 test("keeps old popup decisions while requiring renewed sharing consent in Options", async ({
@@ -475,7 +507,7 @@ test("keeps old popup decisions while requiring renewed sharing consent in Optio
   const options = await openExtensionPage("options/index.html");
   await expect(options.getByRole("checkbox", { name: "Help improve MooFlights" })).not.toBeChecked();
   const popup = await openExtensionPage("popup/index.html");
-  const banner = popup.getByRole("region", { name: "Get more from MooFlights" });
+  const banner = popup.locator(".setup-hint");
   await expect(popup.locator("main")).toHaveAttribute("aria-busy", "false");
   await expect(banner).toHaveCount(0);
   await expect(options.getByRole("region", { name: "Community insights" }).locator(".community-retention")).toHaveText(

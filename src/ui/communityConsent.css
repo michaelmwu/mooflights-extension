@@ -127,12 +127,18 @@
   opacity: 0.5;
   cursor: wait;
 }
-.community-card .community-optional {
-  margin-top: 10px;
-  color: #64748b;
-  font-size: 12px;
-  line-height: 1.5;
+.community-toggle :is(.community-description, .community-retention) {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  margin: 4px 0 0;
+  max-width: none;
 }
+.community-diagnostics .community-toggle {
+  margin-top: 8px;
+}
+
 .community-card .community-message {
   margin-top: 12px;
   border-radius: 6px;
@@ -154,53 +160,6 @@
 .community-dev label {
   margin-top: 10px;
 }
-.community-prompt {
-  background: #f0f9f5;
-  border-color: #bcded2;
-  padding: 16px;
-  box-shadow: 0 3px 12px #143c2e0a;
-}
-.community-prompt .community-heading {
-  gap: 10px;
-  align-items: flex-start;
-}
-.community-prompt h2 {
-  padding-top: 2px;
-  font-size: 15px;
-}
-.community-prompt .community-description {
-  font-size: 13px;
-}
-.community-prompt .community-disclosure {
-  margin-top: 8px;
-  color: #526477;
-  font-size: 12px;
-}
-.community-prompt-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 14px;
-}
-.community-prompt-actions button {
-  min-height: 36px;
-  border: 1px solid #0f766e;
-  border-radius: 7px;
-  background: #0f766e;
-  padding: 7px 10px;
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.community-prompt-actions button.secondary {
-  flex: 0 0 auto;
-  border-color: #ccddd5;
-  background: transparent;
-  color: #3b5c50;
-  font-weight: 500;
-}
 @media (max-width: 480px) {
   .community-card {
     padding: 16px;
@@ -210,9 +169,6 @@
   }
   .community-status {
     margin-left: 48px;
-  }
-  .community-prompt .community-heading {
-    flex-wrap: nowrap;
   }
 }
 
@@ -265,7 +221,7 @@
 }
 
 .community-card .community-retention {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   color: #526477;
   font-size: 12px;
   line-height: 1.5;

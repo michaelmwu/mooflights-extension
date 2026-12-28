@@ -93,15 +93,24 @@
   gap: 10px;
 }
 
-.moo-account.compact .moo-account-heading,
-.moo-account.compact .moo-account-body {
-  align-items: flex-start;
+.moo-account.compact .moo-account-heading button {
+  flex: none;
+  width: auto;
+  padding: 6px 12px;
+}
+.moo-account.compact .moo-account-heading h2 {
+  font-size: 14px;
+}
+.moo-account.compact .moo-account-privacy {
+  padding-top: 0;
+  border: 0;
 }
 
 .moo-account.compact .moo-account-body {
+  align-items: flex-start;
   display: grid;
 }
 
-.moo-account.compact button {
+.moo-account.compact .moo-account-body button {
   width: 100%;
 }

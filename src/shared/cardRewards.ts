@@ -3,7 +3,6 @@ import { normalizeGoogleFlightsCurrency } from "./googleFlightsBooking";
 
 export const REWARDS_KEY = "mooFlightsCardRewards";
 
-export const REWARDS_SEEN_KEY = "mooFlightsRewardsSeen";
 export type Charge = "local" | "foreign";
 export type RewardRule = {
   label: string;

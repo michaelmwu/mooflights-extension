@@ -20,13 +20,19 @@ function ConfiguredMooAccountPanel(props: {
   const signingIn = account.pendingCommand === "mooAccount:signIn";
   const signingOut = account.pendingCommand === "mooAccount:signOut";
 
+  const signIn = (
+    <button type="button" className="moo-account-primary" disabled={signingIn} onClick={() => account.signIn()}>
+      {signingIn ? t("mooAccountSigningIn") : t("mooAccountSignIn")}
+    </button>
+  );
   return (
     <section className={`moo-account ${props.compact ? "compact" : ""}`}>
       <div className="moo-account-heading">
         <div>
           <h2>{t("mooAccount")}</h2>
-          <p>{t("mooAccountTagline")}</p>
+          {!props.compact && <p>{t("mooAccountTagline")}</p>}
         </div>
+        {props.compact && account.state?.status === "signed-out" && signIn}
         {account.state?.status === "signed-in" ? (
           <span className="moo-account-avatar" aria-hidden="true">
             {accountInitial(account.state.account.displayName)}
@@ -40,12 +46,10 @@ function ConfiguredMooAccountPanel(props: {
         <p className="moo-account-status">{t("mooAccountUnavailable")}</p>
       ) : null}
 
-      {account.state?.status === "signed-out" ? (
+      {!props.compact && account.state?.status === "signed-out" ? (
         <div className="moo-account-body">
           <p>{t("mooAccountSignedOut")}</p>
-          <button type="button" className="moo-account-primary" disabled={signingIn} onClick={() => account.signIn()}>
-            {signingIn ? t("mooAccountSigningIn") : t("mooAccountSignIn")}
-          </button>
+          {signIn}
         </div>
       ) : null}
 
