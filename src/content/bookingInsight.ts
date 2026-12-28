@@ -4,6 +4,7 @@ export const BOOKING_INSIGHT_ID = "mooflights-booking-insight";
 
 export function removeBookingInsight(): void {
   document.getElementById(BOOKING_INSIGHT_ID)?.remove();
+  for (const host of document.querySelectorAll(".mooflights-net")) host.remove();
 }
 
 const inlineMarkup = new WeakMap<Element, string>();

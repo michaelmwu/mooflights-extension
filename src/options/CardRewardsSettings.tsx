@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   airlineKey,
   type CardRewards,
@@ -11,6 +11,7 @@ import {
   rewardUnit,
   validRewards,
   valueUnit,
+  withPresetFees,
 } from "../shared/cardRewards";
 
 import carriers from "../shared/data/mileage-carriers.json";
@@ -47,7 +48,7 @@ function RuleEditor({
   initiallyOpen?: boolean;
 }) {
   const valuation = rule.valueCurrency ?? "USD";
-  const [currency, setCurrency] = useState(markets[valuation] ? valuation : "USD");
+  const [currency, setCurrency] = useState(markets[rule.currency] ? rule.currency : "USD");
   const market = markets[currency];
   const choices = market.cards.filter((p) => !agency || !p.directOnly);
   const bonus =
@@ -71,7 +72,7 @@ function RuleEditor({
   const percent =
     rule.unit === "cash" ? rule.rate : rule.currency === valuation ? (rule.rate * rule.cents) / rule.spend : null;
   function numberInput(field: "rate" | "spend" | "cents" | "feePercent" | "foreignRate", label: string) {
-    const optional = field === "feePercent" || field === "foreignRate";
+    const optional = (field === "feePercent" && rule.feePercent === undefined) || field === "foreignRate";
     const amount = field === "cents" ? pointValue(rule) : rule[field];
     return (
       <label>
@@ -128,7 +129,20 @@ function RuleEditor({
         {children}
         <div className="reward-region">
           <span>Preset market</span>
-          <MarketSelect currency={currency} choose={setCurrency} />
+          <MarketSelect
+            currency={currency}
+            choose={(code) => {
+              const next = markets[code];
+              const card = next.cards.find((p) => !agency || !p.directOnly);
+              if (!card) return;
+              const rate =
+                next.bonus && airlineKey(airline ?? "") === airlineKey(next.bonus.airline)
+                  ? next.bonus.rate
+                  : card.rate;
+              setCurrency(code);
+              change(presetRule(code, card, rate));
+            }}
+          />
         </div>
         <div className="reward-fields">
           <label>
@@ -247,29 +261,39 @@ export function CardRewardsSettings() {
       (stored) => {
         setFirst(!stored[REWARDS_KEY]);
         if (validRewards(stored[REWARDS_KEY])) {
-          setDraft(stored[REWARDS_KEY]);
-          setSaved(stored[REWARDS_KEY]);
+          const loaded = withPresetFees(stored[REWARDS_KEY]);
+          setDraft(loaded);
+          setSaved(loaded);
         }
         setStatus("saved");
       },
       () => setStatus("loadError"),
     );
   }, []);
+  const revision = useRef(0);
   function edit(patch: Partial<CardRewards>) {
-    setDraft({ ...draft, ...patch });
-    setStatus("editing");
-  }
-  async function save() {
-    if (!validRewards(draft)) return;
-    setStatus("saving");
-    try {
-      await chrome.storage.local.set({ [REWARDS_KEY]: draft, [REWARDS_SEEN_KEY]: true });
-      setFirst(false);
-      setSaved(draft);
-      setStatus("saved");
-    } catch {
-      setStatus("error");
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    revision.current++;
+    if (!validRewards(next)) {
+      setStatus("editing");
+      return;
     }
+    save(next);
+  }
+  function save(next: CardRewards) {
+    const current = revision.current;
+    setStatus("saving");
+    void chrome.storage.local.set({ [REWARDS_KEY]: next, [REWARDS_SEEN_KEY]: true }).then(
+      () => {
+        setFirst(false);
+        setSaved(next);
+        if (current === revision.current) setStatus("saved");
+      },
+      () => {
+        if (current === revision.current) setStatus("error");
+      },
+    );
   }
   const valid = validRewards(draft);
   return (
@@ -277,10 +301,10 @@ export function CardRewardsSettings() {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          void save();
+          if (valid && status === "error") save(draft);
         }}
       >
-        <fieldset disabled={status === "loading" || status === "saving" || status === "loadError"}>
+        <fieldset disabled={status === "loading" || status === "loadError"}>
           <div className="reward-heading">
             <h2 id="reward-heading">Card rewards</h2>
             {(!first || draft.enabled) && (
@@ -307,7 +331,7 @@ export function CardRewardsSettings() {
               <button type="button" onClick={() => edit(examples(region))}>
                 Set up
               </button>
-              <button className="secondary" type="button" onClick={() => void save()}>
+              <button className="secondary" type="button" onClick={() => save(draft)}>
                 Skip
               </button>
             </div>
@@ -390,9 +414,9 @@ export function CardRewardsSettings() {
                 </button>
               )}
               <div className="reward-status">
-                {status !== "saved" && (!first || draft.enabled) && (
+                {status === "error" && (
                   <button type="submit" disabled={!valid}>
-                    Save
+                    Retry
                   </button>
                 )}
                 <span role="status">
@@ -401,7 +425,7 @@ export function CardRewardsSettings() {
                     : status === "error"
                       ? "Couldn’t save. Try again."
                       : !valid
-                        ? "Check rates, currency codes and unique airline names. Returns must be below 100%."
+                        ? "Not saved. Check rates, currency codes and unique airline names. Returns must be below 100%."
                         : status === "saved"
                           ? "Saved locally"
                           : status === "saving"

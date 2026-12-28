@@ -51,6 +51,22 @@ export function displayPointValue(rule: RewardRule) {
 export function rewardUnit(rule: RewardRule, count: number) {
   return count === 1 ? rule.unit.slice(0, -1) : rule.unit;
 }
+// Older ANA presets omitted the fee. An explicit zero is a user override.
+export const ANA_PREMIUM_FEE = 3.5;
+export function withPresetFees(settings: CardRewards): CardRewards {
+  function update(rule: RewardRule) {
+    return rule.currency === "JPY" && rule.label === "ANA Amex Premium" && rule.feePercent === undefined
+      ? { ...rule, feePercent: ANA_PREMIUM_FEE }
+      : rule;
+  }
+  return {
+    ...settings,
+    direct: update(settings.direct),
+    agency: update(settings.agency),
+    overrides: settings.overrides.map((entry) => ({ ...entry, rule: update(entry.rule) })),
+  };
+}
+
 export function airlineKey(name: string): string {
   const key = name.trim().replace(/\s+/g, " ").toLowerCase();
   if (["qf", "qantas airways"].includes(key)) return "qantas";

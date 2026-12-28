@@ -43,7 +43,6 @@ test("compares cash and effective fares with saved presets and an airline overri
   await expect(cards.last().locator('option[value="Amex Platinum"]')).toHaveCount(0);
   await cards.first().selectOption("Amex Platinum");
   await cards.last().selectOption("Chase Ink Business Preferred");
-  await section.getByRole("button", { name: "Save", exact: true }).click();
   await expect(section.getByText("Saved locally")).toBeVisible();
   await expect(market.locator(".reward-summary > summary")).toBeVisible();
   const withRewards = await height();
@@ -71,6 +70,10 @@ test("compares cash and effective fares with saved presets and an airline overri
   await panel.getByLabel("Sort by").blur();
   await page.mouse.move(0, 0);
   await panel.screenshot({ path: ".context/qa/card-reward-comparison.png" });
+  const estimates = page.locator(".gN1nAc .mooflights-net");
+  await expect(estimates.first()).toContainText("$931.12");
+  await expect(estimates.last()).toContainText("$925.00");
+  await page.locator("main").screenshot({ path: ".context/qa/card-reward-native.png" });
 
   await options.reload();
   await expect(rules.first().locator("summary")).toContainText("Amex Platinum");
@@ -79,7 +82,6 @@ test("compares cash and effective fares with saved presets and an airline overri
   await override.getByLabel("Direct airline name").fill("ANA");
   await override.getByLabel("Earn as").selectOption("cash");
   await override.getByLabel("Cash back %").fill("2");
-  await section.getByRole("button", { name: "Save", exact: true }).click();
   await expect(market.locator(".reward-summary")).toContainText("Trip.com saves ≈$48.88");
   await extensionServiceWorker.evaluate(async () =>
     chrome.storage.local.set({
@@ -93,7 +95,6 @@ test("compares cash and effective fares with saved presets and an airline overri
   await override.getByLabel("Currency", { exact: true }).fill("JPY");
   await override.getByLabel("US ¢ / mile").fill("1");
   await override.getByLabel("Label (optional)").fill("ANA card");
-  await section.getByRole("button", { name: "Save", exact: true }).click();
   await expect(market.locator(".reward-math")).toContainText("6,750 miles");
   await expect(section.getByText("Saved locally")).toBeVisible();
   await section.screenshot({ path: ".context/qa/card-reward-editor.png" });
@@ -118,10 +119,9 @@ test("compares cash and effective fares with saved presets and an airline overri
   await expect.poll(() => section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await override.locator("summary").click();
   await override.getByText("Remove", { exact: true }).click();
-  await section.getByRole("button", { name: "Save", exact: true }).click();
   await expect(market.locator(".reward-summary")).toContainText("ANA direct saves ≈$6.12");
   await section.getByRole("checkbox").uncheck();
-  await section.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(estimates).toHaveCount(0);
   await expect(panel.locator(".reward-sort")).toHaveCount(0);
 });
 
@@ -159,9 +159,7 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   const ana = section.locator(".reward-rule").last();
   await expect(ana).toContainText("ANA direct");
   await ana.locator("summary").click();
-  await ana.getByText("More options").click();
-  await ana.getByLabel("FX fee %").fill("3");
-  await section.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(ana.getByLabel("FX fee %")).toHaveValue("3.5");
   await expect(section.getByText("Saved locally")).toBeVisible();
   await section.screenshot({ path: ".context/qa/card-reward-japan.png" });
   await panel.locator(".market-toggle").first().click();
@@ -169,8 +167,9 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   const charge = panel.getByLabel("Charge currency for ANA");
   await expect(panel.locator(".offer").last()).toContainText("$910.00");
   await charge.selectOption("foreign");
-  await expect(panel.locator(".reward-math")).toContainText("$30.00 FX fee");
-  await expect(panel.locator(".offer").last()).toContainText("$940.00");
+  await expect(panel.locator(".reward-math")).toContainText("$35.00 FX fee");
+  await expect(panel.locator(".offer").last()).toContainText("$945.00");
+  await expect(page.locator(".mooflights-net").last()).toContainText("$945.00");
   await charge.blur();
   await panel.screenshot({ path: ".context/qa/card-reward-fees.png" });
   await charge.selectOption("local");
@@ -185,7 +184,6 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   await expect(ana.getByLabel("Earn", { exact: true })).toHaveValue("4.5");
   await ana.getByLabel("Point value in").selectOption("USD");
   await ana.getByLabel("Foreign earn").fill("100");
-  await section.getByRole("button", { name: "Save", exact: true }).click();
   await panel.locator(".market-toggle").first().click();
   await panel.getByText("Details").click();
   await charge.selectOption("foreign");
@@ -205,4 +203,26 @@ test("skips setup without enabling comparisons", async ({ openExtensionPage }) =
   await expect(section.getByRole("checkbox")).toBeEnabled();
   await expect(section.getByRole("checkbox")).not.toBeChecked();
   await expect(section.getByText("Skip", { exact: true })).toHaveCount(0);
+});
+
+test("switching markets applies the card immediately and autosaves only valid edits", async ({ openExtensionPage }) => {
+  const options = await openExtensionPage("options/index.html");
+  const section = options.locator(".reward-settings");
+  await section.getByText("Set up", { exact: true }).click();
+  const direct = section.locator(".reward-rule").first();
+  await direct.locator("summary").click();
+  await direct.getByLabel("Card market").selectOption("JPY");
+  await expect(direct.getByLabel("Earn as")).toHaveValue("miles");
+  await expect(direct.getByLabel("Earn per 100 JPY")).toHaveValue("1");
+  await expect(direct.getByLabel("¥ / mile")).toHaveValue("2");
+  await expect(section.getByText("Saved locally")).toBeVisible();
+  await section.screenshot({ path: ".context/qa/card-reward-market.png" });
+  await direct.getByLabel("¥ / mile").fill("1.8");
+  await expect(section.getByText("Saved locally")).toBeVisible();
+  await direct.getByLabel("¥ / mile").fill("");
+  await expect(section.getByRole("status")).toContainText("Not saved");
+  await options.reload();
+  await expect(direct.locator("summary")).toContainText("¥1.8");
+  await direct.locator("summary").click();
+  await expect(direct.getByLabel("FX fee %")).toHaveValue("3.5");
 });

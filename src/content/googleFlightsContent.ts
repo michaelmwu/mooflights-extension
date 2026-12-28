@@ -5,12 +5,13 @@ import {
   REWARDS_SEEN_KEY,
   rewardRule,
   validRewards,
+  withPresetFees,
 } from "../shared/cardRewards";
 import { loadUsdCurrencyRates } from "../shared/currencyRates";
 import type { AgencyPolicy } from "../shared/otaPolicies";
 import { globalPrivacyControl } from "../shared/privacy";
 import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
-import { rewardDetail, rewardMarkets, money as rewardMoney } from "./rewardComparison";
+import { annotatePrice, chargeKey, rewardDetail, rewardMarkets, money as rewardMoney } from "./rewardComparison";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
 import { boundedDebounce } from "../shared/boundedDebounce";
@@ -151,7 +152,7 @@ const SEARCH_BADGE_TARGET_SELECTOR = "[data-moo-flights-search-badge-target]";
 const SEARCH_HIGHLIGHT_SELECTOR = "[data-moo-flights-search-highlight]";
 const SEARCH_BADGE_STYLES_ID = "moo-flights-search-badge-styles";
 const FARE_ESTIMATE_SELECTOR = "[data-moo-flights-fare-estimate]";
-const OWN_SEARCH_ANNOTATION_SELECTOR = `#${BOOKING_INSIGHT_ID}, ${FARE_PREVIEW_PORTAL_SELECTOR}, ${FARE_ESTIMATE_SELECTOR}, ${SEARCH_BADGE_SELECTOR}, #${PANEL_ID}, #${SEARCH_BADGE_STYLES_ID}`;
+const OWN_SEARCH_ANNOTATION_SELECTOR = `.mooflights-net, #${BOOKING_INSIGHT_ID}, ${FARE_PREVIEW_PORTAL_SELECTOR}, ${FARE_ESTIMATE_SELECTOR}, ${SEARCH_BADGE_SELECTOR}, #${PANEL_ID}, #${SEARCH_BADGE_STYLES_ID}`;
 const DEFAULT_PANEL_POSITION: PanelPosition = { edge: "right", ratio: 1 };
 const PANEL_EDGE_OFFSET_PX = 16;
 const GOOGLE_FLIGHTS_HEADER_HEIGHT_PX = 64;
@@ -184,7 +185,7 @@ let sortByRewardCost = false;
 
 function applyRewards(value: unknown) {
   charges.clear();
-  cardRewards = validRewards(value) ? value : DEFAULT_REWARDS;
+  cardRewards = validRewards(value) ? withPresetFees(value) : DEFAULT_REWARDS;
   if (!cardRewards.enabled) sortByRewardCost = false;
 }
 
@@ -1640,13 +1641,22 @@ function renderInlineBookingComparison(): void {
       const live = new Map<string, string[]>();
       const offerKey = (offer: CountryResult["options"][number]) =>
         JSON.stringify([offer.provider, offer.currency, offer.price, offer.bookingUrl ?? ""]);
+      const stale = new Set(document.querySelectorAll<HTMLElement>(".mooflights-net"));
       for (const row of document.querySelectorAll<HTMLElement>("main .gN1nAc,[role=main] .gN1nAc")) {
         if (!row.getClientRects().length) continue;
-        const option = parseBookingOption(row, location.href);
+        let price: Element | undefined;
+        const option = parseBookingOption(row, location.href, (el) => {
+          price = el;
+        });
         if (!option) continue;
+        if (price && cardRewards.enabled) {
+          const host = annotatePrice(price, option, cardRewards, rewardRates, charges.get(chargeKey(local, option)));
+          if (host) stale.delete(host);
+        }
         const key = offerKey(option);
         live.set(key, live.has(key) ? [] : ticketDisclosures(visibleFareStatements(row)));
       }
+      for (const host of stale) host.remove();
       // A live disclosure is useful even before the first country comparison.
       const source = [...state.results];
       const hasLiveContent = (cardRewards.enabled && live.size > 0) || [...live.values()].some((terms) => terms.length);

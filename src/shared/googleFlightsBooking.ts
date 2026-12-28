@@ -857,9 +857,13 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function parseBookingOption(row: Element, pageUrl: string): BookingOption | null {
+export function parseBookingOption(
+  row: Element,
+  pageUrl: string,
+  onPrice?: (element: Element) => void,
+): BookingOption | null {
   const label = providerLabel(row);
-  const price = providerPrice(row);
+  const price = providerPrice(row, onPrice);
   if (!label || !price) return null;
 
   const bookingUrl = bookingOptionUrl(row, pageUrl);
@@ -910,12 +914,18 @@ function cleanProviderLabel(value: string): string {
     .trim();
 }
 
-function providerPrice(row: Element): { price: number; currency: string; priceText: string } | null {
+function providerPrice(
+  row: Element,
+  onPrice?: (element: Element) => void,
+): { price: number; currency: string; priceText: string } | null {
   for (const element of Array.from(row.querySelectorAll("[aria-label], [role='text']"))) {
     const ariaLabel = element.getAttribute("aria-label") || "";
     const visibleText = normalizedText(element.textContent || "");
     const price = parsePriceText(ariaLabel, visibleText);
-    if (price) return price;
+    if (price) {
+      onPrice?.(element);
+      return price;
+    }
   }
 
   return null;

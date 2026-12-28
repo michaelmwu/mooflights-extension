@@ -1,9 +1,10 @@
-import { DEFAULT_REWARDS, type RewardRule } from "../shared/cardRewards";
+import { ANA_PREMIUM_FEE, DEFAULT_REWARDS, type RewardRule } from "../shared/cardRewards";
 
 type Preset = {
   name: string;
   program: string;
   rate: number;
+  feePercent?: number;
   foreignRate?: number;
   directOnly?: boolean;
   terms: string;
@@ -64,6 +65,7 @@ export const markets: Record<string, Market> = {
     cards: [
       {
         name: "ANA Amex Premium",
+        feePercent: ANA_PREMIUM_FEE,
         program: "ANA Mileage Club",
         rate: 1,
         terms: "Assumes transfer to miles. Eligible ANA ticket purchases earn 4.5 miles per ¥100.",
@@ -162,6 +164,7 @@ export function presetRule(currency: string, card: Preset, rate = card.rate): Re
     label: card.name,
     rate,
     foreignRate: card.foreignRate,
+    feePercent: card.feePercent,
   };
 }
 

@@ -3,6 +3,7 @@ import {
   type Charge,
   compareRewards,
   displayPointValue,
+  estimateReward,
   type RewardEstimate,
   rewardRule,
   rewardUnit,
@@ -37,6 +38,53 @@ export function rewardDetail(
     <strong class="reward-total" aria-label="After rewards ≈${money(cost, offer.currency)}">≈${money(cost, offer.currency)}</strong>`;
 }
 
+export const chargeKey = (country: string, offer: BookingOption) =>
+  JSON.stringify([country, offer.provider, offer.isDirect, offer.price, offer.currency]);
+
+// Shadow text stays out of Google's price text and our subsequent fare parses.
+export function annotatePrice(
+  price: Element,
+  offer: BookingOption,
+  settings: CardRewards,
+  rates: Record<string, number>,
+  charge?: Charge,
+) {
+  const rule = rewardRule(settings, offer);
+  const result = estimateReward(offer, rule, rates, charge);
+  if (!result) return;
+  let host = price.querySelector<HTMLElement>(":scope > .mooflights-net");
+  if (!host) {
+    host = document.createElement("span");
+    host.className = "mooflights-net";
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>:host{display:inline-block;white-space:nowrap;margin-inline-start:8px;font:500 13px/1.2 Arial,sans-serif;color:var(--gm3-sys-color-primary,#1967d2)}@media(prefers-color-scheme:dark){:host{color:var(--gm3-sys-color-primary,#a8c7fa)}}@media(max-width:480px){:host{font-size:11px;margin-inline-start:4px}}</style><span></span>`;
+    price.append(host);
+  }
+  const amount = money(result.cost, offer.currency);
+  const title = [
+    offer.isDirect ? "Airline direct" : "Agency",
+    rule.label,
+    `−${money(result.value, offer.currency)} rewards`,
+    result.fee
+      ? `+${money(result.fee, offer.currency)} FX fee`
+      : rule.feePercent && !charge
+        ? "Charge unknown, no fee assumed"
+        : "",
+    `≈${amount} after rewards`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  if (host.title !== title) {
+    host.title = title;
+    const text = host.shadowRoot?.querySelector("span");
+    if (text) {
+      text.textContent = `→ ≈${amount}`;
+      text.setAttribute("aria-label", title);
+    }
+  }
+  return host;
+}
+
 export function rewardMarkets(
   results: CountryResult[],
   settings: CardRewards,
@@ -44,12 +92,10 @@ export function rewardMarkets(
   sortByCost: boolean,
   charges: Map<string, Charge>,
 ) {
-  const key = (country: string, offer: BookingOption) =>
-    JSON.stringify([country, offer.provider, offer.isDirect, offer.price, offer.currency]);
   const byCountry = new Map(
     results.map((result) => [
       result.country,
-      compareRewards(result.options, settings, rates, (offer) => charges.get(key(result.country, offer))),
+      compareRewards(result.options, settings, rates, (offer) => charges.get(chargeKey(result.country, offer))),
     ]),
   );
   const offers = results.flatMap((r) => r.options);
@@ -75,7 +121,7 @@ export function rewardMarkets(
         const estimate = market.estimates.get(offer);
         const rule = estimate?.rule ?? rewardRule(settings, offer);
         const fee = estimate?.fee;
-        const id = key(result.country, offer);
+        const id = chargeKey(result.country, offer);
         const charge = charges.get(id);
         const selector =
           rule.feePercent || rule.foreignRate !== undefined
