@@ -83,7 +83,9 @@ The extension does make normal browser requests needed for its current features:
 - It runs on ITA Matrix, Google Flights, and Skyscanner pages you visit and may open temporary Google Flights tabs for selected
   country comparisons.
 - It fetches public foreign-exchange rate data from `https://cdn.jsdelivr.net/*` and `https://api.fxratesapi.com/*` to
-  support approximate currency conversion in mileage estimates.
+  support approximate currency conversion for mileage and optional card reward estimates. Card labels, earning rules,
+  point valuations, fee settings, setup preferences and airline overrides stay in local extension storage.
+  Seller charge currency choices stay in page memory.
 - If you explicitly sign in, it contacts the configured Moo Account issuer to authenticate, refresh the extension
   session, receive basic account profile claims in the signed identity response, and revoke credentials on sign-out.
 - When you choose to open generated provider, airline, online-travel-agency, ITA Matrix, Google Flights, or mileage
