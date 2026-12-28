@@ -51,7 +51,7 @@ export function displayPointValue(rule: RewardRule) {
 export function rewardUnit(rule: RewardRule, count: number) {
   return count === 1 ? rule.unit.slice(0, -1) : rule.unit;
 }
-function airlineKey(name: string): string {
+export function airlineKey(name: string): string {
   const key = name.trim().replace(/\s+/g, " ").toLowerCase();
   if (["qf", "qantas airways"].includes(key)) return "qantas";
   if (key === "ac") return "air canada";

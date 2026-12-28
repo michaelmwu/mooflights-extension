@@ -4,6 +4,7 @@ import {
   compareRewards,
   displayPointValue,
   type RewardEstimate,
+  rewardRule,
   rewardUnit,
 } from "../shared/cardRewards";
 import type { BookingOption, CountryResult } from "../shared/countryComparison";
@@ -72,12 +73,8 @@ export function rewardMarkets(
     const math = result.options
       .map((offer) => {
         const estimate = market.estimates.get(offer);
-        if (!estimate) return "";
-        const { count, rule, value, rate: earn, fee } = estimate;
-        const earned =
-          count === null
-            ? `${earn}% cash back`
-            : `${count.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${rewardUnit(rule, count)} × ${displayPointValue(rule)}`;
+        const rule = estimate?.rule ?? rewardRule(settings, offer);
+        const fee = estimate?.fee;
         const id = key(result.country, offer);
         const charge = charges.get(id);
         const selector =
@@ -88,6 +85,13 @@ export function rewardMarkets(
           <option value="foreign" ${charge === "foreign" ? "selected" : ""}>Non-${rule.currency} charge</option>
         </select> ${fee ? `+ ${money(fee, offer.currency)} FX fee` : !charge ? "Base rate, no fee" : ""}`
             : "";
+        if (!estimate)
+          return selector ? `<div>${escapeText(offer.provider)} · Estimate unavailable ${selector}</div>` : "";
+        const { count, value, rate: earn } = estimate;
+        const earned =
+          count === null
+            ? `${earn}% cash back`
+            : `${count.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${rewardUnit(rule, count)} × ${displayPointValue(rule)}`;
         return `<div>${escapeText(offer.provider)} · ${rule.label ? `${escapeText(rule.label)} · ` : ""}${earned} ≈ ${money(value, offer.currency)}${selector}</div>`;
       })
       .join("");

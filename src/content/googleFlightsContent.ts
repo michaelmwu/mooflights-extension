@@ -1240,7 +1240,6 @@ function scheduleRenderTick(): void {
   const cacheKey = currentPanelComparisonCacheKey(mode);
   if (!pageKey || mode !== "booking") removeBookingInsight();
   const pageKeyChanged = state.pageKey !== pageKey;
-  if (pageKeyChanged) charges.clear();
   if (pageKey) {
     transientEmptyPageKeyStartedAt = 0;
     clearTransientEmptyPageKeyTimer();
@@ -1265,6 +1264,7 @@ function scheduleRenderTick(): void {
     }
     if (!state.pageKey && !document.getElementById(PANEL_ID)) return;
     removePanel();
+    charges.clear();
     state.pageKey = "";
     state.cacheKey = "";
     state.baseline = null;
@@ -1346,6 +1346,7 @@ function scheduleRenderTick(): void {
     state.pageKey = pageKey;
     state.cacheKey = cacheKey;
   } else if (pageKeyChanged) {
+    charges.clear();
     // A fresh page state may need a previously successful lookup restored again.
     // Keep memoized checks only while the current comparison state is retained.
     checkedSearchCache.clear();
@@ -1669,7 +1670,11 @@ function renderInlineBookingComparison(): void {
       ) {
         requestedRewardRates = true;
         void loadUsdCurrencyRates().then((data) => {
-          rewardRates = data?.rates ?? {};
+          if (!data) {
+            requestedRewardRates = false;
+            return;
+          }
+          rewardRates = data.rates;
           scheduleRender();
         });
       }

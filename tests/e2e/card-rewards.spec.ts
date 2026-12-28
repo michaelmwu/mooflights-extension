@@ -179,6 +179,21 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   await page.reload();
   await expect(panel.locator(".offer").last()).toContainText("$910.00");
   await expect(hint).toHaveCount(0);
+  await ana.getByLabel("Direct airline name").fill("All Nippon Airways");
+  await ana.getByLabel("Card preset").selectOption("");
+  await ana.getByLabel("Card preset").selectOption("ANA Amex Premium");
+  await expect(ana.getByLabel("Earn", { exact: true })).toHaveValue("4.5");
+  await ana.getByLabel("Point value in").selectOption("USD");
+  await ana.getByLabel("Foreign earn").fill("100");
+  await section.getByRole("button", { name: "Save", exact: true }).click();
+  await panel.locator(".market-toggle").first().click();
+  await panel.getByText("Details").click();
+  await charge.selectOption("foreign");
+  await expect(panel.locator(".reward-math")).toContainText("Estimate unavailable");
+  await charge.blur();
+  await panel.screenshot({ path: ".context/qa/card-reward-recovery.png" });
+  await charge.selectOption("local");
+  await expect(panel.locator(".reward-math")).toContainText("6,750 miles");
 });
 
 test("skips setup without enabling comparisons", async ({ openExtensionPage }) => {

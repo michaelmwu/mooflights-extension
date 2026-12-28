@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  airlineKey,
   type CardRewards,
   DEFAULT_REWARDS,
   displayPointValue,
@@ -49,14 +50,15 @@ function RuleEditor({
   const [currency, setCurrency] = useState(markets[valuation] ? valuation : "USD");
   const market = markets[currency];
   const choices = market.cards.filter((p) => !agency || !p.directOnly);
-  const bonus = market.bonus;
+  const bonus =
+    market.bonus && airlineKey(airline ?? "") === airlineKey(market.bonus.airline) ? market.bonus : undefined;
   const active = choices.find(
     (p) =>
       p.name === rule.label &&
       rule.unit === market.unit &&
       rule.currency === currency &&
       rule.spend === market.spend &&
-      (p.rate === rule.rate || (bonus && airline === bonus.airline && bonus.rate === rule.rate)),
+      (p.rate === rule.rate || bonus?.rate === rule.rate),
   );
   const [open, setOpen] = useState(initiallyOpen);
   const [advanced, setCustomize] = useState(
@@ -137,11 +139,7 @@ function RuleEditor({
               onChange={(event) => {
                 const preset = choices.find((p) => p.name === event.target.value);
                 if (!preset) setCustomize(true);
-                change(
-                  preset
-                    ? presetRule(currency, preset, bonus && airline === bonus.airline ? bonus.rate : preset.rate)
-                    : { ...rule, label: "" },
-                );
+                change(preset ? presetRule(currency, preset, bonus?.rate ?? preset.rate) : { ...rule, label: "" });
               }}
             >
               <option value="">Custom</option>
