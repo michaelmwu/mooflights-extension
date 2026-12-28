@@ -76,14 +76,16 @@ export function ComparisonDiagnosticsControl({
   if (remote) {
     return (
       <div className="community-diagnostics">
-        <h3>{t("remoteDiagnosticsTitle")}</h3>
-        <p className="community-description" id="remote-diagnostics-note">
-          {t("remoteDiagnosticsNote")}
-        </p>
         <label className="community-toggle">
-          <span>{t("remoteDiagnosticsAllow")}</span>
+          <span>
+            {t("remoteDiagnosticsAllow")}
+            <span className="community-description" id="remote-diagnostics-note">
+              {t("remoteDiagnosticsNote")}
+            </span>
+          </span>
           <input
             type="checkbox"
+            aria-label={t("remoteDiagnosticsAllow")}
             aria-describedby="remote-diagnostics-note"
             checked={choice === true}
             disabled={busy || (nativeDataConsent === undefined && choice !== true)}

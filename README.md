@@ -28,7 +28,9 @@ On a Trip.com flights page, open the MooFlights toolbar popup after choosing a f
 
 ### Compare card rewards
 
-Rewards start off. In **Options → Card rewards**, choose your card market and **Set up** or **Skip**. The Google Flights setup hint can also be dismissed. Valid edits save automatically on this device. Turning off **Show on Google Flights** keeps your rules for later.
+The popup or Google Flights panel shows one setup tip when new choices are available. **Review settings** opens Options. Dismissing the tip leaves your choices unchanged.
+
+Rewards start off. In **Options → Calculate card rewards**, choose your card market and **Set up** or **Skip**. Valid edits save automatically on this device. Turning off **Show on Google Flights** keeps your rules for later.
 
 Choose an editable example for the US, Japan, Australia, Singapore, Hong Kong, Canada or the UK. Changing a rule’s market applies the first eligible preset to that rule. Review the direct and agency rates separately. Point values are examples in local cents, pence or yen. Check issuer terms for caps, eligible merchants and rounding.
 

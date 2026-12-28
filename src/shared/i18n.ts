@@ -17,9 +17,8 @@ export const APP_LANGUAGE_CODES = new Set<AppLanguage>(LANGUAGE_OPTIONS.map((lan
 
 const TRANSLATIONS = {
   en: {
-    remoteDiagnosticsTitle: "Comparison failure reporting",
     remoteDiagnosticsNote:
-      "Off by default. If a Google Flights search comparison fails, send an empty signal to app.mooflights.com. MooFlights records one fixed error category in its private Sentry system to diagnose failures. The report contains no itinerary, page URL, error message, or account data. Global Privacy Control blocks reporting. You can turn it off here at any time.",
+      "Tell MooFlights when a Google Flights comparison fails. No flight, page or account details are sent.",
     remoteDiagnosticsAllow: "Allow error reporting",
     comparisonDiagnosticsTitle: "Local comparison diagnostics",
     comparisonDiagnosticsNote:
@@ -27,15 +26,13 @@ const TRANSLATIONS = {
     comparisonDiagnosticsAllow: "Allow local diagnostics",
     comparisonDiagnosticsOff: "Turn diagnostics off",
     comparisonDiagnosticsUnavailable: "Couldn’t load or save your diagnostics choice.",
-    historyPromptBenefits: "Get fare-class estimates and better country suggestions when history is available.",
-    historyPromptDisclosure: "Shares flight comparisons, confirmed ITA fare classes, and basic usage.",
     historySaveFailed: "Couldn’t save your choice. Please try again.",
     historySharingOn: "Sharing on",
+    sharingPermissionNeeded: "Permission needed",
     historySharingOff: "Sharing off",
-    historyOptional: "Optional. You can change this anytime.",
-    historyPromptTitle: "Get more from MooFlights",
+    popupSharingBenefit:
+      "Share comparisons, ITA fare classes and usage to improve country suggestions and fare-class estimates.",
     historyEnable: "Enable sharing",
-    historyDecline: "Continue without sharing",
     historyDevelopment: "Development API",
 
     historyTitle: "Community insights",
@@ -132,7 +129,7 @@ const TRANSLATIONS = {
     mooAccountSignOut: "Sign out",
     mooAccountSigningOut: "Signing out...",
     mooAccountPrivacy:
-      "Signing in shares your Moo Account identity (such as name and email) with this extension. It does not share flight searches or itineraries or enable Community Intelligence.",
+      "Sign-in shares your name and email with this extension. It does not share flight searches or itineraries.",
     developerBackend: "Developer Backend",
     developerBackendNote:
       "Dev-build-only controls for pointing the extension at a locally running MooTravel API. This is an HTTPS/API boundary, not direct database access.",
@@ -141,9 +138,8 @@ const TRANSLATIONS = {
     historyDetails: "What gets shared",
   },
   es: {
-    remoteDiagnosticsTitle: "Informes de fallos de comparación",
     remoteDiagnosticsNote:
-      "Desactivados de forma predeterminada. Si falla una comparación de búsquedas de Google Flights, se envía una señal vacía a app.mooflights.com. MooFlights registra una categoría fija de error en su sistema privado Sentry para diagnosticar fallos. El informe no incluye itinerarios, URL de páginas, mensajes de error ni datos de cuenta. Global Privacy Control bloquea el envío. Puedes desactivarlo aquí en cualquier momento.",
+      "Avisa a MooFlights si falla una comparación en Google Flights. No se envían datos del vuelo, la página ni la cuenta.",
     remoteDiagnosticsAllow: "Permitir informes de errores",
     comparisonDiagnosticsTitle: "Diagnóstico local de comparaciones",
     comparisonDiagnosticsNote:
@@ -151,16 +147,13 @@ const TRANSLATIONS = {
     comparisonDiagnosticsAllow: "Permitir diagnóstico local",
     comparisonDiagnosticsOff: "Desactivar el diagnóstico",
     comparisonDiagnosticsUnavailable: "No se pudo cargar o guardar tu decisión de diagnóstico.",
-    historyPromptBenefits:
-      "Consulta estimaciones de clase de reserva y mejores sugerencias de países cuando haya datos.",
-    historyPromptDisclosure: "Comparte comparaciones de vuelos, clases confirmadas en ITA y datos básicos de uso.",
     historySaveFailed: "No se pudo guardar tu elección. Vuelve a intentarlo.",
     historySharingOn: "Envío activado",
+    sharingPermissionNeeded: "Se necesita permiso",
     historySharingOff: "Envío desactivado",
-    historyOptional: "Opcional. Puedes cambiarlo cuando quieras.",
-    historyPromptTitle: "Aprovecha más MooFlights",
+    popupSharingBenefit:
+      "Comparte comparaciones, clases confirmadas en ITA y uso básico para mejorar las sugerencias de países y las estimaciones de clases.",
     historyEnable: "Activar envío",
-    historyDecline: "Continuar sin compartir",
     historyDevelopment: "API de desarrollo",
 
     historyTitle: "Información de la comunidad",
@@ -268,9 +261,7 @@ const TRANSLATIONS = {
     historyDetails: "Qué se comparte",
   },
   "zh-Hans": {
-    remoteDiagnosticsTitle: "比价失败报告",
-    remoteDiagnosticsNote:
-      "默认关闭。如果 Google 航班搜索比价失败，将向 app.mooflights.com 发送空信号。MooFlights 在其私有 Sentry 系统中记录固定错误类别，以诊断故障。报告不含行程、网页网址、错误消息或账号数据。全局隐私控制会阻止报告。你可随时在此关闭。",
+    remoteDiagnosticsNote: "Google 航班比价失败时通知 MooFlights，不发送航班、页面或账户信息。",
     remoteDiagnosticsAllow: "允许发送错误报告",
     comparisonDiagnosticsTitle: "本地比价诊断",
     comparisonDiagnosticsNote:
@@ -278,15 +269,12 @@ const TRANSLATIONS = {
     comparisonDiagnosticsAllow: "允许本地诊断",
     comparisonDiagnosticsOff: "关闭诊断",
     comparisonDiagnosticsUnavailable: "无法加载或保存你的诊断选择。",
-    historyPromptBenefits: "有历史数据时，可查看舱位代码估算和更好的国家建议。",
-    historyPromptDisclosure: "共享航班比价、ITA 确认的舱位代码和基本使用情况。",
     historySaveFailed: "无法保存您的选择，请重试。",
     historySharingOn: "分享已开启",
+    sharingPermissionNeeded: "需要授权",
     historySharingOff: "分享已关闭",
-    historyOptional: "自愿参与，随时可以更改。",
-    historyPromptTitle: "让 MooFlights 更好用",
+    popupSharingBenefit: "分享比价、ITA 确认的舱位和基本使用情况，改善国家推荐和舱位估算。",
     historyEnable: "开启分享",
-    historyDecline: "继续使用，不共享",
     historyDevelopment: "开发 API",
 
     historyTitle: "社区见解",
@@ -388,9 +376,7 @@ const TRANSLATIONS = {
     historyDetails: "分享哪些数据",
   },
   "zh-Hant": {
-    remoteDiagnosticsTitle: "比價失敗報告",
-    remoteDiagnosticsNote:
-      "預設關閉。如果 Google 航班搜尋比價失敗，將向 app.mooflights.com 傳送空白訊號。MooFlights 在其私人 Sentry 系統中記錄固定錯誤類別，以診斷故障。報告不含行程、網頁網址、錯誤訊息或帳戶資料。全球隱私控制會封鎖報告。你可隨時在此關閉。",
+    remoteDiagnosticsNote: "Google 航班比價失敗時通知 MooFlights，不傳送航班、頁面或帳戶資訊。",
     remoteDiagnosticsAllow: "允許傳送錯誤報告",
     comparisonDiagnosticsTitle: "本機比價診斷",
     comparisonDiagnosticsNote:
@@ -398,15 +384,12 @@ const TRANSLATIONS = {
     comparisonDiagnosticsAllow: "允許本機診斷",
     comparisonDiagnosticsOff: "關閉診斷",
     comparisonDiagnosticsUnavailable: "無法載入或儲存你的診斷選擇。",
-    historyPromptBenefits: "有歷史資料時，可查看訂位艙等估算和更合適的國家建議。",
-    historyPromptDisclosure: "共享航班比價、ITA 確認的訂位艙等和基本使用情況。",
     historySaveFailed: "無法儲存您的選擇，請重試。",
     historySharingOn: "分享已開啟",
+    sharingPermissionNeeded: "需要授權",
     historySharingOff: "分享已關閉",
-    historyOptional: "自由參與，隨時可以更改。",
-    historyPromptTitle: "讓 MooFlights 更好用",
+    popupSharingBenefit: "分享比價、ITA 確認的艙等和基本使用情況，改善國家推薦和艙等估算。",
     historyEnable: "開啟分享",
-    historyDecline: "繼續使用，不共享",
     historyDevelopment: "開發 API",
 
     historyTitle: "社群見解",
@@ -508,9 +491,8 @@ const TRANSLATIONS = {
     historyDetails: "分享哪些資料",
   },
   ja: {
-    remoteDiagnosticsTitle: "比較エラーの報告",
     remoteDiagnosticsNote:
-      "初期設定ではオフです。Google フライトの検索結果の比較に失敗した場合、app.mooflights.com にデータを含まない通知を送信します。MooFlights は障害の診断のため、非公開の Sentry に固定のエラー分類を記録します。旅程、ページの URL、エラーメッセージ、アカウント情報は含まれません。Global Privacy Control が有効な場合は送信しません。ここでいつでもオフにできます。",
+      "Google フライトの比較失敗を MooFlights に通知します。フライト、ページ、アカウントの情報は送信しません。",
     remoteDiagnosticsAllow: "エラー報告を許可する",
     comparisonDiagnosticsTitle: "比較機能のローカル診断",
     comparisonDiagnosticsNote:
@@ -518,15 +500,13 @@ const TRANSLATIONS = {
     comparisonDiagnosticsAllow: "ローカル診断を許可",
     comparisonDiagnosticsOff: "診断をオフにする",
     comparisonDiagnosticsUnavailable: "診断設定を読み込めないか、保存できませんでした。",
-    historyPromptBenefits: "履歴データがあれば、予約クラスの推定や、より役立つ国の候補が表示されます。",
-    historyPromptDisclosure: "運賃比較、ITAで確認した予約クラス、基本的な利用状況を共有します。",
     historySaveFailed: "設定を保存できませんでした。もう一度お試しください。",
     historySharingOn: "共有オン",
+    sharingPermissionNeeded: "許可が必要です",
     historySharingOff: "共有オフ",
-    historyOptional: "任意です。いつでも変更できます。",
-    historyPromptTitle: "MooFlightsをもっと便利に",
+    popupSharingBenefit:
+      "比較結果、ITA で確認した予約クラス、基本的な利用状況を共有して、国のおすすめや予約クラスの推定を改善します。",
     historyEnable: "共有を有効にする",
-    historyDecline: "共有せずに続ける",
     historyDevelopment: "開発用 API",
 
     historyTitle: "コミュニティの情報",
@@ -630,9 +610,8 @@ const TRANSLATIONS = {
     historyDetails: "共有する情報",
   },
   ko: {
-    remoteDiagnosticsTitle: "비교 오류 보고",
     remoteDiagnosticsNote:
-      "기본적으로 꺼져 있습니다. Google 항공편 검색 비교에 실패하면 app.mooflights.com으로 데이터가 없는 신호를 보냅니다. MooFlights는 오류를 진단하기 위해 비공개 Sentry에 고정된 오류 분류를 기록합니다. 여행 일정, 페이지 URL, 오류 메시지, 계정 정보는 포함하지 않습니다. Global Privacy Control이 활성화되어 있으면 보내지 않습니다. 여기서 언제든지 끌 수 있습니다.",
+      "Google 항공편 비교 실패 시 MooFlights에 알립니다. 항공편, 페이지, 계정 정보는 전송하지 않습니다.",
     remoteDiagnosticsAllow: "오류 보고 허용",
     comparisonDiagnosticsTitle: "로컬 비교 진단",
     comparisonDiagnosticsNote:
@@ -640,15 +619,13 @@ const TRANSLATIONS = {
     comparisonDiagnosticsAllow: "로컬 진단 허용",
     comparisonDiagnosticsOff: "진단 끄기",
     comparisonDiagnosticsUnavailable: "진단 설정을 불러오거나 저장할 수 없습니다.",
-    historyPromptBenefits: "기록이 있으면 예약 클래스 추정과 더 나은 국가 추천을 볼 수 있습니다.",
-    historyPromptDisclosure: "항공편 가격 비교, ITA에서 확인한 예약 클래스, 기본 사용 정보를 공유합니다.",
     historySaveFailed: "선택을 저장하지 못했습니다. 다시 시도하세요.",
     historySharingOn: "공유 켜짐",
+    sharingPermissionNeeded: "권한 필요",
     historySharingOff: "공유 꺼짐",
-    historyOptional: "선택 사항이며 언제든 변경할 수 있습니다.",
-    historyPromptTitle: "MooFlights를 더 유용하게",
+    popupSharingBenefit:
+      "비교 내역, ITA에서 확인한 예약 클래스와 기본 사용 정보를 공유해 국가 추천과 예약 클래스 추정을 개선하세요.",
     historyEnable: "공유 켜기",
-    historyDecline: "공유하지 않고 계속",
     historyDevelopment: "개발 API",
 
     historyTitle: "커뮤니티 인사이트",

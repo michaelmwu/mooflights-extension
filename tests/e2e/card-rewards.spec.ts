@@ -134,16 +134,17 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   );
   await page.goto("https://www.google.com/travel/flights/booking?tfs=abc&curr=USD&gl=US");
   const panel = page.locator("#mooflights-booking-insight");
-  const hint = panel.getByText("Set up rewards");
+  const overlay = page.locator("#mooflights-google-flights-panel");
+  const hint = overlay.getByRole("button", { name: /Review settings/ });
   await expect(hint).toBeVisible();
-  await panel.screenshot({ path: ".context/qa/card-reward-hint.png" });
-  await panel.getByLabel("Dismiss rewards hint").click();
+  await overlay.locator(".panel").screenshot({ path: ".context/qa/card-reward-hint.png" });
+  await overlay.getByLabel("Dismiss setup").click();
   await expect(hint).toHaveCount(0);
   await page.reload();
   await expect(panel).toBeAttached();
   await expect(hint).toHaveCount(0);
   await extensionServiceWorker.evaluate(async () => {
-    await chrome.storage.local.remove("mooFlightsRewardsSeen");
+    await chrome.storage.local.set({ mooFlightsSetupHint: "old-setup" });
     await chrome.storage.local.set({
       muTravelUsdCurrencyRates: { base: "USD", rates: { USD: 1, JPY: 150 }, fetchedAt: Date.now(), source: "fixture" },
     });
@@ -153,6 +154,9 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   await hint.click();
   const options = await opened;
   const section = options.locator(".reward-settings");
+  await expect(section.getByText("Calculate card rewards")).toBeVisible();
+  await expect(options.getByRole("checkbox", { name: "Allow error reporting" })).not.toBeChecked();
+  await expect(options.getByRole("checkbox", { name: "Help improve MooFlights" })).not.toBeChecked();
   await section.getByLabel("Card market").selectOption("JPY");
   await section.screenshot({ path: ".context/qa/card-reward-setup.png" });
   await section.getByText("Set up", { exact: true }).click();
@@ -254,6 +258,7 @@ test("keeps booking startup compact and matches the native price typography", as
   const compact = panel.locator(".booking-hint");
   await expect(compact).toBeVisible();
   await expect(panel.locator(".country-select")).toHaveCount(0);
+  await expect(panel.locator(".setup-hint")).toBeVisible();
   await panel.locator(".panel").screenshot({ path: ".context/qa/booking-startup.png" });
   const row =
     '<a class="gN1nAc" href="https://example.org"><span class="ogfYpf">Book with Trip.com</span><span class="price" aria-label="164 US dollars">$164</span></a>';

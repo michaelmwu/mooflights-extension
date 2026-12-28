@@ -2,7 +2,6 @@ import {
   type Charge,
   DEFAULT_REWARDS,
   REWARDS_KEY,
-  REWARDS_SEEN_KEY,
   rewardRule,
   validRewards,
   withPresetFees,
@@ -10,6 +9,7 @@ import {
 import { loadUsdCurrencyRates } from "../shared/currencyRates";
 import type { AgencyPolicy } from "../shared/otaPolicies";
 import { globalPrivacyControl } from "../shared/privacy";
+import { claimSetupHint, setupText } from "../shared/setupHint";
 import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
 import { annotatePrice, chargeKey, rewardDetail, rewardMarkets, money as rewardMoney } from "./rewardComparison";
 import "../shared/firefoxChromeCompat";
@@ -178,7 +178,7 @@ let comparisonWorker = new URLSearchParams(window.location.hash.slice(1)).has("m
 let historyEnabled = false;
 let farePreviewSettings = DEFAULT_SETTINGS;
 const charges = new Map<string, Charge>();
-let hintRewards = false;
+let setupHint: "unseen" | "pending" | "visible" | "done" = "unseen";
 let cardRewards = DEFAULT_REWARDS;
 let rewardRates: Record<string, number> = {};
 let requestedRewardRates = false;
@@ -831,11 +831,10 @@ async function init(): Promise<void> {
   chrome.storage?.onChanged?.addListener(onSettingsChanged);
   if (!isCurrentSkyscannerPage()) {
     void chrome.storage.local
-      .get([REWARDS_KEY, REWARDS_SEEN_KEY])
+      .get(REWARDS_KEY)
       .then((stored) => {
         applyRewards(stored[REWARDS_KEY]);
-        hintRewards = !stored[REWARDS_KEY] && !stored[REWARDS_SEEN_KEY];
-        if (cardRewards.enabled || hintRewards) scheduleRender();
+        if (cardRewards.enabled) scheduleRender();
       })
       .catch(() => {
         /* Local rewards are optional. */
@@ -848,10 +847,6 @@ async function init(): Promise<void> {
 
 function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>, areaName: string): void {
   if (areaName !== "local") return;
-  if (changes[REWARDS_SEEN_KEY] || changes[REWARDS_KEY]) {
-    hintRewards = false;
-    scheduleRender();
-  }
   if (changes[REWARDS_KEY]) {
     applyRewards(changes[REWARDS_KEY].newValue);
     scheduleRender();
@@ -1163,7 +1158,9 @@ function installObserver(): void {
   window.addEventListener("focus", schedule);
   window.addEventListener("pageshow", schedule);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") schedule();
+    if (document.visibilityState !== "visible") return;
+    if (!isCurrentSkyscannerPage() && setupHint === "unseen" && document.getElementById(PANEL_ID)) renderPanel();
+    schedule();
   });
 }
 
@@ -1787,23 +1784,12 @@ function renderInlineBookingComparison(): void {
           ? `<details class="more" data-key="more"><summary>${escapeHtml(samePrice ? translate("sameMarketPrice", { price: firstPrice.priceText, count: markets.length }) : translate("moreMarkets", { count: markets.length }))}</summary>${markets.slice(visibleCount).join("")}</details>`
           : "";
       return {
-        controls:
-          (rewards?.controls ??
-            (hintRewards
-              ? '<span class="reward-hint"><button data-setup>Set up rewards</button><button data-dismiss aria-label="Dismiss rewards hint">×</button></span>'
-              : "")) +
-          editor +
-          action,
+        controls: (rewards?.controls ?? "") + editor + action,
         results: escapeHtml(state.error) + renderComparisonNotice() + markets.slice(0, visibleCount).join("") + more,
       };
     },
     (root) => {
       installPanelDelegates(root);
-      root.addEventListener("click", (event) => {
-        if (!(event.target instanceof HTMLButtonElement)) return;
-        if (event.target.hasAttribute("data-setup")) sendRuntimeMessage({ command: "openOptionsPage" });
-        if (event.target.hasAttribute("data-dismiss")) void chrome.storage.local.set({ [REWARDS_SEEN_KEY]: true });
-      });
       root.addEventListener("change", (event) => {
         const input = event.target;
         if (input instanceof HTMLSelectElement && input.dataset.charge) {
@@ -1839,6 +1825,23 @@ function renderInlineBookingComparison(): void {
   );
 }
 
+function renderSetupHint() {
+  if (isCurrentSkyscannerPage() || !state.pageKey || setupHint === "done") return "";
+  if (setupHint === "unseen" && document.visibilityState === "visible") {
+    setupHint = "pending";
+    void claimSetupHint().then((show) => {
+      setupHint = show ? "visible" : "done";
+      if (show && document.getElementById(PANEL_ID)) renderPanel();
+    });
+  }
+  if (setupHint !== "visible") return "";
+  const copy = setupText(state.language);
+  return `<div class="setup-hint"><button type="button" class="setup-close" data-action="dismiss-setup" aria-label="${escapeHtml(copy.close)}">×</button>
+    <strong>${escapeHtml(copy.title)}</strong>
+    <p>${escapeHtml(copy.description)}</p>
+    <button type="button" data-action="review-setup">${escapeHtml(copy.review)} →</button></div>`;
+}
+
 function renderPanel(): void {
   if (shouldHidePanel()) {
     removePanel();
@@ -1862,6 +1865,7 @@ function renderPanel(): void {
         state.panelMinimized
           ? renderMooFlightsMinimizedButton(panelChromeLabels())
           : `${renderMooFlightsPanelHeader({ optionsAction: "open-options", labels: panelChromeLabels() })}
+            ${renderSetupHint()}
             ${
               mode === "search"
                 ? `${renderCrossProviderSearchAction()}
@@ -4012,6 +4016,12 @@ function installPanelDelegates(root: ShadowRoot): void {
       case "stop-comparison":
         void stopComparison();
         break;
+      case "dismiss-setup":
+      case "review-setup":
+        setupHint = "done";
+        renderPanel();
+        if (action === "review-setup") sendRuntimeMessage({ command: "openOptionsPage" });
+        break;
       case "open-options":
         sendRuntimeMessage({ command: "openOptionsPage" });
         break;
@@ -4239,6 +4249,11 @@ function styles(): string {
       font: inherit;
       padding: 0 2px;
     }
+    .setup-hint {margin:10px 12px;padding:10px 12px 6px;background:#edf6f5;border-radius:8px;color:#115e59;font-size:13px}
+    .setup-hint p {margin:4px 0 0;color:#455c67}
+    .setup-hint button {border:none;background:transparent;color:inherit;padding:0}
+    .setup-hint .setup-close {float:right;font-size:18px;width:28px;margin:-6px -6px 0 0}
+    .setup-hint button:hover {text-decoration:underline}
     .booking-hint {
       display: flex;
       align-items: center;

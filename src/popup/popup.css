@@ -16,8 +16,8 @@ body {
 
 main {
   display: grid;
-  gap: 12px;
-  padding: 14px;
+  gap: 8px;
+  padding: 12px;
 }
 
 header {
@@ -47,7 +47,7 @@ section {
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #ffffff;
-  padding: 12px;
+  padding: 10px;
 }
 
 .tab-context {
@@ -132,4 +132,38 @@ button {
 button.secondary {
   background: white;
   color: #0f766e;
+}
+
+.sharing-status > div {
+  font-weight: 600;
+}
+.sharing-status #sharing-benefits {
+  margin: 5px 0;
+  color: #526477;
+  line-height: 1.45;
+}
+.setup-hint {
+  background: #edf6f5;
+  border-color: #d5ebe6;
+  color: #115e59;
+  font-size: 13px;
+}
+.setup-hint p {
+  margin: 4px 0 8px;
+  color: #455c67;
+}
+.setup-hint .setup-close {
+  float: right;
+  border: none;
+  background: transparent;
+  color: inherit;
+  width: 28px;
+  padding: 0;
+  font-size: 18px;
+  margin: -4px -6px 0 0;
+  cursor: pointer;
+}
+.setup-hint button.text-button {
+  font-weight: 600;
+  text-decoration: none;
 }

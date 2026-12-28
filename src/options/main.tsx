@@ -1,3 +1,4 @@
+import { SETUP_HINT_KEY, SETUP_HINT_REVISION } from "../shared/setupHint";
 import { CardRewardsSettings } from "./CardRewardsSettings";
 import "../shared/firefoxChromeCompat";
 import type React from "react";
@@ -57,6 +58,9 @@ function Options(): React.ReactElement {
   const [nativeDataConsent, setNativeDataConsent] = useState(false);
   const [saved, setSaved] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  useEffect(() => {
+    if (settingsLoaded) void chrome.storage.local.set({ [SETUP_HINT_KEY]: SETUP_HINT_REVISION }).catch(() => undefined);
+  }, [settingsLoaded]);
   const t = useMemo(() => createTranslator(settings.language), [settings.language]);
   const airportAreas = useMemo(() => airportAreaOptions(settings.language), [settings.language]);
   const googleFlightsCountries = useMemo(
@@ -297,8 +301,7 @@ function Options(): React.ReactElement {
         <span>{saved ? t("saved") : " "}</span>
       </header>
 
-      <CardRewardsSettings />
-      <MooAccountPanel t={t} />
+      <CardRewardsSettings language={settings.language} />
       <section className="community-card" aria-labelledby="community-heading">
         <div className="community-heading">
           <CommunityIcon />
@@ -307,18 +310,25 @@ function Options(): React.ReactElement {
             {t(settings.communityHistory.enabled ? "historySharingOn" : "historySharingOff")}
           </span>
         </div>
-        <p className="community-description">{t("historyNote")}</p>
-        <p className="community-retention">{t("historyRetainedStatistics")}</p>
         <label className="community-toggle">
-          <span>{t("historyConsent")}</span>
+          <span>
+            {t("historyConsent")}
+            <span className="community-description" id="sharing-note">
+              {t("historyNote")}
+            </span>
+            <span className="community-retention" id="sharing-retention">
+              {t("historyRetainedStatistics")}
+            </span>
+          </span>
           <input
             type="checkbox"
+            aria-label={t("historyConsent")}
+            aria-describedby="sharing-note sharing-retention"
             checked={settings.communityHistory.enabled}
             disabled={!historyLoaded || historyBusy}
             onChange={(event) => void enableHistory(event.currentTarget.checked)}
           />
         </label>
-        <p className="community-optional">{t("historyOptional")}</p>
         <ComparisonDiagnosticsControl t={t} remote />
         <div className="community-footer">
           <a
@@ -381,6 +391,7 @@ function Options(): React.ReactElement {
         )}
       </section>
 
+      <MooAccountPanel t={t} />
       <section>
         <h2>{t("general")}</h2>
         <p className="note">{t("languageNote")}</p>

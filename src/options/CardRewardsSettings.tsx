@@ -6,15 +6,15 @@ import {
   displayPointValue,
   pointValue,
   REWARDS_KEY,
-  REWARDS_SEEN_KEY,
   type RewardRule,
   rewardUnit,
   validRewards,
   valueUnit,
   withPresetFees,
 } from "../shared/cardRewards";
-
 import carriers from "../shared/data/mileage-carriers.json";
+import { setupText } from "../shared/setupHint";
+import type { AppLanguage } from "../shared/types";
 
 import { examples, markets, presetRule } from "./rewardPresets";
 
@@ -250,8 +250,10 @@ function RuleEditor({
   );
 }
 
-export function CardRewardsSettings() {
+export function CardRewardsSettings({ language }: { language: AppLanguage }) {
   const [region, setRegion] = useState("USD");
+  const samplePrice = region === "JPY" ? 50000 : 500;
+  const sampleMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: region, maximumFractionDigits: 0 });
   const [first, setFirst] = useState(false);
   const [saved, setSaved] = useState(DEFAULT_REWARDS);
   const [draft, setDraft] = useState<CardRewards>(DEFAULT_REWARDS);
@@ -284,7 +286,7 @@ export function CardRewardsSettings() {
   function save(next: CardRewards) {
     const current = revision.current;
     setStatus("saving");
-    void chrome.storage.local.set({ [REWARDS_KEY]: next, [REWARDS_SEEN_KEY]: true }).then(
+    void chrome.storage.local.set({ [REWARDS_KEY]: next }).then(
       () => {
         setFirst(false);
         setSaved(next);
@@ -306,7 +308,7 @@ export function CardRewardsSettings() {
       >
         <fieldset disabled={status === "loading" || status === "loadError"}>
           <div className="reward-heading">
-            <h2 id="reward-heading">Card rewards</h2>
+            <h2 id="reward-heading">{setupText(language).title}</h2>
             {(!first || draft.enabled) && (
               <label className="reward-toggle">
                 Show on Google Flights
@@ -326,7 +328,10 @@ export function CardRewardsSettings() {
           </div>
           {first && !draft.enabled && (
             <div className="reward-region welcome">
-              <span>Compare direct and agency fares after rewards. Choose your card market.</span>
+              <span>
+                Compare direct and agency fares. {sampleMoney.format(samplePrice)} at 2% cash back →{" "}
+                {sampleMoney.format(samplePrice * 0.98)}.
+              </span>
               <MarketSelect currency={region} choose={setRegion} />
               <button type="button" onClick={() => edit(examples(region))}>
                 Set up

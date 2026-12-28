@@ -1,3 +1,4 @@
+import { SETUP_HINT_KEY, SETUP_HINT_REVISION } from "../shared/setupHint";
 import { loadAgencyPolicies } from "./otaPolicies";
 import "../shared/firefoxChromeCompat";
 import {
@@ -214,6 +215,20 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     void deleteSharedHistory(payload.baseUrl || "")
       .then(() => sendResponse({ ok: true }))
       .catch(() => sendResponse({ ok: false, error: "Could not delete shared history. Please retry." }));
+    return true;
+  }
+  if (
+    payload.command === "claimSetupHint" &&
+    (isGoogleFlightsSender(sender.tab?.url) || sender.url === chrome.runtime.getURL("popup/index.html"))
+  ) {
+    void serializeWorkerStorage(async () => {
+      const stored = await chrome.storage.local.get(SETUP_HINT_KEY);
+      if (stored[SETUP_HINT_KEY] === SETUP_HINT_REVISION) return false;
+      await chrome.storage.local.set({ [SETUP_HINT_KEY]: SETUP_HINT_REVISION });
+      return true;
+    })
+      .then((show) => sendResponse({ show }))
+      .catch(() => sendResponse({ show: false }));
     return true;
   }
   if (payload.command === "openOptionsPage") {
