@@ -66,7 +66,7 @@ export function annotatePrice(
     host = document.createElement("span");
     host.className = "mooflights-net";
     const root = host.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>:host{display:inline-block;white-space:nowrap;margin-inline-start:8px;font:500 13px/1.2 Arial,sans-serif;color:var(--gm3-sys-color-primary,#1967d2)}@media(prefers-color-scheme:dark){:host{color:var(--gm3-sys-color-primary,#a8c7fa)}}@media(max-width:480px){:host{font-size:11px;margin-inline-start:4px}}</style><span></span>`;
+    root.innerHTML = `<style>:host{display:inline-block;white-space:nowrap;margin-inline-start:8px;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;color:var(--gm3-sys-color-primary,#1967d2)}@media(prefers-color-scheme:dark){:host{color:var(--gm3-sys-color-primary,#a8c7fa)}}@media(max-width:480px){:host{margin-inline-start:4px}}</style><span></span>`;
     price.append(host);
   }
   const amount = money(result.cost, offer.currency);

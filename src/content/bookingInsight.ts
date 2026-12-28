@@ -114,14 +114,14 @@ export function updateBookingInsight(
       .rewarded .offer a {text-decoration:none}
       .rewarded .offer a:hover {text-decoration:underline}
       .rewarded .offer > span small {font-size:11px;padding:1px 4px;background:var(--wash);border-radius:4px}
-      .rewarded .offer > b {grid-area:1/4;font-weight:400}
+      .rewarded .offer > b {grid-area:1/4}
       .rewarded .offer .fee > summary {grid-area:1/2;font-size:13px}
       .rewarded .reward-winner {background:color-mix(in srgb,var(--lowest) 9%,transparent)}
-      .reward-total {grid-area:1/5;text-align:end;white-space:nowrap;font-size:15px;font-weight:600}
+      .reward-total {grid-area:1/5;text-align:end;white-space:nowrap;font-size:15px;font-weight:500}
       .reward-total::before,.market-price .net-price::before {content:"→";margin-inline-end:8px;opacity:.65;font-weight:400}
       .reward-winner .reward-total {color:var(--lowest)}
       .reward-detail {grid-area:1/3;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
-      .market-price .net-price {font-size:14px;margin-inline-start:8px}
+      .market-price .net-price {font:inherit;margin-inline-start:8px}
       .market-price:has(.net-price) {text-align:end}
       @container(max-width:50rem){
         header:has(.reward-sort,.reward-hint) {padding-inline:10px;column-gap:8px}
@@ -137,7 +137,7 @@ export function updateBookingInsight(
         .reward-summary > summary span,.rewarded .reward-detail:has(+ .reward-total) {display:none}
         .offer-list.rewarded {grid-template-columns:minmax(0,1fr) max-content max-content;margin-inline-start:0;column-gap:7px}
         .rewarded .offer > b {grid-area:1/2;font-size:13px}
-        .rewarded .reward-total {grid-area:1/3;font-size:14px}
+        .rewarded .reward-total {grid-area:1/3;font-size:13px}
         .rewarded .offer .fee > summary,.rewarded .reward-detail {grid-area:auto/1/auto/-1}
         .result:has(.rewarded) .market:has(.current-market) {display:flex;gap:5px}
         .result:not([open]):has(.rewarded) .current-market {display:none}

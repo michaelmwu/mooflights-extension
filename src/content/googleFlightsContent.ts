@@ -170,7 +170,8 @@ const VIEW_MORE_FLIGHTS_LABEL_PATTERNS = [
   /^顯示更多航班$/,
   /^显示更多航班$/,
 ];
-let panelUsesInlineBooking = false;
+let panelShowsBookingHint = false;
+let requestedBookingFallback = false;
 const panelMarkup = new WeakMap<HTMLElement, string>();
 const COUNTRY_OPTIONS_BY_LANGUAGE = new Map<AppLanguage, ReturnType<typeof googleFlightsAvailableCountryOptions>>();
 let comparisonWorker = new URLSearchParams(window.location.hash.slice(1)).has("mooFlightsComparisonWorker");
@@ -1266,6 +1267,7 @@ function scheduleRenderTick(): void {
     if (!state.pageKey && !document.getElementById(PANEL_ID)) return;
     removePanel();
     charges.clear();
+    requestedBookingFallback = false;
     state.pageKey = "";
     state.cacheKey = "";
     state.baseline = null;
@@ -1347,6 +1349,7 @@ function scheduleRenderTick(): void {
     state.pageKey = pageKey;
     state.cacheKey = cacheKey;
   } else if (pageKeyChanged) {
+    requestedBookingFallback = false;
     charges.clear();
     // A fresh page state may need a previously successful lookup restored again.
     // Keep memoized checks only while the current comparison state is retained.
@@ -1597,9 +1600,23 @@ function render(snapshot?: SearchPageSnapshot): void {
   }
 }
 
+function shouldShowBookingHint(): boolean {
+  if (isCurrentSkyscannerPage() || location.pathname !== "/travel/flights/booking") return false;
+  if (document.getElementById(BOOKING_INSIGHT_ID)) return true;
+  // Google mounts the booking rows asynchronously. Keep the compact layout
+  // unless the user asks for controls or visible rows lack an inline target.
+  if (requestedBookingFallback) return false;
+  return !Array.from(document.querySelectorAll(".gN1nAc")).some(
+    (row) =>
+      row.getClientRects().length &&
+      getComputedStyle(row).visibility === "visible" &&
+      !row.closest("main, [role=main]"),
+  );
+}
+
 function refreshBookingPlacement(): void {
   renderInlineBookingComparison();
-  if (panelUsesInlineBooking !== Boolean(document.getElementById(BOOKING_INSIGHT_ID))) renderPanel();
+  if (panelShowsBookingHint !== shouldShowBookingHint()) renderPanel();
 }
 
 function renderInlineBookingComparison(): void {
@@ -1836,7 +1853,7 @@ function renderPanel(): void {
   const selectedCodes = selectedGoogleFlightsCountries();
   const translate = t();
   const mode = currentRenderPanelMode();
-  panelUsesInlineBooking = Boolean(document.getElementById(BOOKING_INSIGHT_ID));
+  panelShowsBookingHint = shouldShowBookingHint();
   const panelScrollTop = shadow.querySelector<HTMLElement>(".panel")?.scrollTop ?? 0;
 
   const html = `
@@ -1852,7 +1869,7 @@ function renderPanel(): void {
                 : `${renderCrossProviderSearchAction()}
                   ${renderMilesEstimatePrompt(matrixSearch)}
                   ${
-                    panelUsesInlineBooking
+                    panelShowsBookingHint
                       ? `<a class="booking-hint" href="#${BOOKING_INSIGHT_ID}" data-action="show-booking-options">
                           <span>${escapeHtml(translate("compareInBookingOptions"))}</span>
                           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
@@ -4002,7 +4019,9 @@ function installPanelDelegates(root: ShadowRoot): void {
         event.preventDefault();
         const insight = document.getElementById(BOOKING_INSIGHT_ID);
         if (!insight) {
+          requestedBookingFallback = true;
           render();
+          root.querySelector<HTMLElement>('[data-role="country-search"]')?.focus({ preventScroll: true });
           break;
         }
         insight.scrollIntoView({ block: "center" });

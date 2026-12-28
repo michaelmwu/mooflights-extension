@@ -230,3 +230,65 @@ test("switching markets applies the card immediately and autosaves only valid ed
   await direct.locator("summary").click();
   await expect(direct.getByLabel("FX fee %")).toHaveValue("3.5");
 });
+
+test("keeps booking startup compact and matches the native price typography", async ({
+  page,
+  extensionServiceWorker,
+}) => {
+  const rule = { label: "", unit: "cash", currency: "USD", spend: 1, cents: 1, rate: 5.7 };
+  await extensionServiceWorker.evaluate(async (rule) => {
+    await chrome.storage.local.set({
+      mooFlightsCardRewards: { enabled: true, direct: rule, agency: rule, overrides: [] },
+    });
+  }, rule);
+  await page.route("https://www.google.com/travel/flights/booking**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<style>body{font:16px Arial;color:#202124}main{max-width:810px;margin:48px auto}a.gN1nAc{display:flex;align-items:center;padding:22px 24px;border:1px solid #dadce0;justify-content:space-between;color:inherit;text-decoration:none}.price{font:600 18px/24px system-ui;letter-spacing:-.3px;font-variant-numeric:tabular-nums}</style><main><h2>Booking options</h2></main>`,
+    }),
+  );
+  await page.goto(
+    "https://www.google.com/travel/flights/booking?tfs=CBwQAhpfEgoyMDI3LTA3LTAxIh8KA01FTBIKMjAyNy0wNy0wMRoDQ05TKgJKUTIDOTQ4Ih4KA0NOUxIKMjAyNy0wNy0wMRoDTlJUKgJKUTICMjVqBwgBEgNNRUxyBwgBEgNOUlRAAUgDmAEC&curr=USD&gl=US",
+  );
+  const panel = page.locator("#mooflights-google-flights-panel");
+  const compact = panel.locator(".booking-hint");
+  await expect(compact).toBeVisible();
+  await expect(panel.locator(".country-select")).toHaveCount(0);
+  await panel.locator(".panel").screenshot({ path: ".context/qa/booking-startup.png" });
+  const row =
+    '<a class="gN1nAc" href="https://example.org"><span class="ogfYpf">Book with Trip.com</span><span class="price" aria-label="164 US dollars">$164</span></a>';
+  await page.locator("main").evaluate((el, html) => el.insertAdjacentHTML("beforeend", html), row);
+  const net = page.locator(".mooflights-net");
+  await expect(net).toContainText("$154.65");
+  await expect(compact).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const styles = await net.evaluate((el) => {
+      function typography(node: Element) {
+        const css = getComputedStyle(node);
+        return [
+          css.fontFamily,
+          css.fontWeight,
+          css.fontSize,
+          css.lineHeight,
+          css.letterSpacing,
+          css.fontVariantNumeric,
+        ];
+      }
+      const estimate = el.shadowRoot?.querySelector("span");
+      if (!el.parentElement || !estimate) throw new Error("Price or estimate missing");
+      return [typography(el.parentElement), typography(estimate)];
+    });
+    expect(styles[1]).toEqual(styles[0]);
+    const prices = await page
+      .locator(".market-price .net-price")
+      .evaluate((el) => [el.parentElement, el].map((node) => node && getComputedStyle(node).font));
+    expect(prices[0]).toEqual(prices[1]);
+    await page.locator("main").screenshot({ path: `.context/qa/booking-font-${width}.png` });
+  }
+  await page.locator(".gN1nAc").evaluate((el) => el.remove());
+  await expect(page.locator("#mooflights-booking-insight")).toHaveCount(0);
+  await expect(compact).toBeVisible();
+  await compact.click();
+  await expect(panel.locator(".country-select")).toBeVisible();
+});
