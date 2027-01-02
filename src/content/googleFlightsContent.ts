@@ -7,11 +7,12 @@ import {
   withPresetFees,
 } from "../shared/cardRewards";
 import { loadUsdCurrencyRates } from "../shared/currencyRates";
+import { PORTAL_HOME_KEY, portalHome } from "../shared/flightCashback";
 import type { AgencyPolicy } from "../shared/otaPolicies";
 import { globalPrivacyControl } from "../shared/privacy";
 import { claimSetupHint, setupText } from "../shared/setupHint";
 import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
-import { cashbackButton, installCashback, supportsCashback } from "./flightCashback";
+import { cashbackButton, installCashback } from "./flightCashback";
 import { annotatePrice, chargeKey, rewardDetail, rewardMarkets, money as rewardMoney } from "./rewardComparison";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
@@ -181,6 +182,7 @@ let farePreviewSettings = DEFAULT_SETTINGS;
 const charges = new Map<string, Charge>();
 let setupHint: "unseen" | "pending" | "visible" | "done" = "unseen";
 let cardRewards = DEFAULT_REWARDS;
+let portalPreference: unknown = "off";
 let rewardRates: Record<string, number> = {};
 let requestedRewardRates = false;
 let sortByRewardCost = false;
@@ -832,10 +834,11 @@ async function init(): Promise<void> {
   chrome.storage?.onChanged?.addListener(onSettingsChanged);
   if (!isCurrentSkyscannerPage()) {
     void chrome.storage.local
-      .get(REWARDS_KEY)
+      .get([REWARDS_KEY, PORTAL_HOME_KEY])
       .then((stored) => {
+        portalPreference = stored[PORTAL_HOME_KEY];
         applyRewards(stored[REWARDS_KEY]);
-        if (cardRewards.enabled) scheduleRender();
+        scheduleRender();
       })
       .catch(() => {
         /* Local rewards are optional. */
@@ -848,6 +851,10 @@ async function init(): Promise<void> {
 
 function onSettingsChanged(changes: Record<string, chrome.storage.StorageChange>, areaName: string): void {
   if (areaName !== "local") return;
+  if (changes[PORTAL_HOME_KEY]) {
+    portalPreference = changes[PORTAL_HOME_KEY].newValue;
+    scheduleRender();
+  }
   if (changes[REWARDS_KEY]) {
     applyRewards(changes[REWARDS_KEY].newValue);
     scheduleRender();
@@ -1654,7 +1661,6 @@ function renderInlineBookingComparison(): void {
         <div class="presets">${(["country-recommended", "country-all", "country-clear"] as const).map((val, i) => `<button data-action="${val}" ${disabled}>${escapeHtml(translate((["recommended", "allUseful", "clear"] as const)[i]))}</button>`).join("")}</div></div></details>`;
       const local = currentCountryCode();
       const live = new Map<string, string[]>();
-      let hasCashback = false;
       const offerKey = (offer: CountryResult["options"][number]) =>
         JSON.stringify([offer.provider, offer.currency, offer.price, offer.bookingUrl ?? ""]);
       const stale = new Set(document.querySelectorAll<HTMLElement>(".mooflights-net"));
@@ -1665,7 +1671,6 @@ function renderInlineBookingComparison(): void {
           price = el;
         });
         if (!option) continue;
-        hasCashback ||= supportsCashback(option);
         if (price && cardRewards.enabled) {
           const host = annotatePrice(price, option, cardRewards, rewardRates, charges.get(chargeKey(local, option)));
           if (host) stale.delete(host);
@@ -1676,8 +1681,7 @@ function renderInlineBookingComparison(): void {
       for (const host of stale) host.remove();
       // A live disclosure is useful even before the first country comparison.
       const source = [...state.results];
-      const hasLiveContent =
-        hasCashback || (cardRewards.enabled && live.size > 0) || [...live.values()].some((terms) => terms.length);
+      const hasLiveContent = (cardRewards.enabled && live.size > 0) || [...live.values()].some((terms) => terms.length);
       if (
         (!source.length && hasLiveContent) ||
         (source.length && isRealCountryCode(local) && !source.some((r) => r.country === local))
@@ -1743,6 +1747,11 @@ function renderInlineBookingComparison(): void {
         );
       const visibleCount = samePrice ? Number(Boolean(currentMarket)) : 3;
       const visible = ordered.slice(0, visibleCount).sort(compare);
+      const home = portalHome(
+        portalPreference,
+        cardRewards.enabled ? cardRewards.agency.currency : undefined,
+        navigator.language,
+      );
       const markets = [...visible, ...ordered.slice(visibleCount)].map((result) => {
         const best = result.cheapest;
         const market = rewards?.byCountry.get(result.country);
@@ -1759,7 +1768,7 @@ function renderInlineBookingComparison(): void {
             const baseline = !estimate
               ? Math.min(...directFares.filter((o) => o.currency === option.currency).map((o) => o.price))
               : directCost;
-            const seller = sellerLink + cashbackButton(option, estimate, baseline);
+            const seller = sellerLink + cashbackButton(option, home, result.country, estimate, baseline);
             const terms = result.country === local ? live.get(offerKey(option)) : undefined;
             const disclosure = terms?.length
               ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`

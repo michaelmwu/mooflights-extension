@@ -194,6 +194,10 @@ function uniqueAirportAreaOption(options: AirportAreaOption[]): AirportAreaOptio
   return options.length === 1 ? options[0] : null;
 }
 
+export function airportCountry(code: string) {
+  return AIRPORTS_BY_CODE.get(code.toUpperCase())?.country;
+}
+
 export function airportCoordinate(code: string): { latitude: number; longitude: number } | undefined {
   const airport = AIRPORTS_BY_CODE.get(code.toUpperCase());
   if (!airport) return undefined;

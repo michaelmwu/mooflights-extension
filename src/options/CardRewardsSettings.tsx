@@ -13,6 +13,8 @@ import {
   withPresetFees,
 } from "../shared/cardRewards";
 import carriers from "../shared/data/mileage-carriers.json";
+import { PORTAL_HOME_KEY, portalHome } from "../shared/flightCashback";
+import { googleFlightsAvailableCountryOptions } from "../shared/googleFlightsCountries";
 import { setupText } from "../shared/setupHint";
 import type { AppLanguage } from "../shared/types";
 
@@ -251,6 +253,8 @@ function RuleEditor({
 }
 
 export function CardRewardsSettings({ language }: { language: AppLanguage }) {
+  const [home, setHome] = useState("auto");
+  const [homeStatus, setHomeStatus] = useState<"ready" | "saving" | "error">("ready");
   const [region, setRegion] = useState("USD");
   const samplePrice = region === "JPY" ? 50000 : 500;
   const sampleMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: region, maximumFractionDigits: 0 });
@@ -259,9 +263,12 @@ export function CardRewardsSettings({ language }: { language: AppLanguage }) {
   const [draft, setDraft] = useState<CardRewards>(DEFAULT_REWARDS);
   const [status, setStatus] = useState<"loading" | "saved" | "editing" | "saving" | "error" | "loadError">("loading");
   useEffect(() => {
-    void chrome.storage.local.get(REWARDS_KEY).then(
+    void chrome.storage.local.get([REWARDS_KEY, PORTAL_HOME_KEY]).then(
       (stored) => {
         setFirst(!stored[REWARDS_KEY]);
+        const preference = stored[PORTAL_HOME_KEY];
+        if (typeof preference === "string" && (preference === "off" || /^[A-Z]{2}$/.test(preference)))
+          setHome(preference);
         if (validRewards(stored[REWARDS_KEY])) {
           const loaded = withPresetFees(stored[REWARDS_KEY]);
           setDraft(loaded);
@@ -297,6 +304,8 @@ export function CardRewardsSettings({ language }: { language: AppLanguage }) {
       },
     );
   }
+  const automatic = portalHome("auto", saved.enabled ? saved.agency.currency : undefined, navigator.language);
+  const market = home === "auto" ? automatic : home;
   const valid = validRewards(draft);
   return (
     <section aria-labelledby="reward-heading" className="reward-settings">
@@ -442,6 +451,42 @@ export function CardRewardsSettings({ language }: { language: AppLanguage }) {
           )}
         </fieldset>
       </form>
+      <div className="reward-region portal-home">
+        <label htmlFor="portal-home">Cashback portals</label>
+        <select
+          id="portal-home"
+          disabled={status === "loading" || status === "loadError" || homeStatus === "saving"}
+          value={home}
+          onChange={(event) => {
+            const next = event.target.value;
+            setHomeStatus("saving");
+            void chrome.storage.local.set({ [PORTAL_HOME_KEY]: next }).then(
+              () => {
+                setHome(next);
+                setHomeStatus("ready");
+              },
+              () => setHomeStatus("error"),
+            );
+          }}
+        >
+          <option value="auto">Auto · {automatic || "Manual rates"}</option>
+          <option value="off">Off</option>
+          {googleFlightsAvailableCountryOptions(language).map(({ code, label }) => (
+            <option key={code} value={code}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <span>
+          {homeStatus === "error"
+            ? "Couldn’t save. Try again."
+            : market === "off"
+              ? "Hidden on Google Flights"
+              : market === "US"
+                ? "US offers · Excluded from rankings"
+                : "Manual rates only · Excluded from rankings"}
+        </span>
+      </div>
     </section>
   );
 }

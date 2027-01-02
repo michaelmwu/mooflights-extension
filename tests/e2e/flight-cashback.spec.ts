@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 test("checks flight cashback only on request and calculates against eligible spend", async ({
   page,
   extensionServiceWorker,
+  openExtensionPage,
 }) => {
   await extensionServiceWorker.evaluate(async (defaults) => {
     const common = { store: "tripcom", portal: "BeFrugal", checked: new Date().toISOString().slice(0, 10) };
@@ -31,7 +32,9 @@ test("checks flight cashback only on request and calculates against eligible spe
 <a class="gN1nAc" href="https://example.org/airline"><span class="ogfYpf">Book with ANA</span><span class="EA71Tc">Direct</span><span aria-label="1000 US dollars">$1,000</span></a></main>`,
     }),
   );
-  await page.goto("https://www.google.com/travel/flights/booking?tfs=abc&curr=USD&gl=US");
+  await page.goto(
+    "https://www.google.com/travel/flights/booking?tfs=CBwQAhpFEgoyMDI3LTAxLTA1Ih8KA0RQUxIKMjAyNy0wMS0wNRoDSEtUKgJRWjIDMjQ2ag0IAhIJL20vMDJuYmgxcgcIARIDSEtUQAFIAXABggELCP___________wGYAQI&curr=USD&gl=US",
+  );
   const panel = page.locator("#mooflights-booking-insight");
   await panel.locator(".market-toggle").first().click();
   const trip = panel.getByRole("button", { name: "US cashback for Trip.com" });
@@ -40,7 +43,11 @@ test("checks flight cashback only on request and calculates against eligible spe
   const calc = panel.locator(".portal-calc");
   await expect(calc.locator(".portal-summary span")).toHaveText("Card · 2,925 miles ≈$43.88 → ≈$931.12");
   await expect(calc.locator("output")).toBeEmpty();
-  await calc.locator("select").selectOption("2");
+  await expect(calc.locator("select")).toHaveValue("2");
+  await expect(panel.locator(".portal-rate")).toHaveCount(1);
+  await expect(panel.locator(".portal-box")).not.toContainText("$0.50");
+  const winner = panel.locator(".reward-winner .reward-total");
+  await expect(winner).toHaveCSS("color", "rgb(19, 115, 51)");
   await calc.locator("input:visible").fill("800");
   await expect(calc.locator("output")).toContainText("≈$915.1");
   await expect(calc.locator("output")).toContainText("Portal if paid · −$16.00");
@@ -62,13 +69,35 @@ test("checks flight cashback only on request and calculates against eligible spe
   await panel.screenshot({ path: ".context/qa/cashback-small.png" });
   await page.setViewportSize({ width: 320, height: 800 });
   await expect.poll(() => panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const options = await openExtensionPage("options/index.html");
+  const select = options.getByLabel("Cashback portals");
+  await select.selectOption("JP");
+  await expect(panel.locator(".portal-toggle").first()).toHaveText("Cashback");
+  await options.reload();
+  await expect(select).toHaveValue("JP");
+  await options.locator(".reward-settings").screenshot({ path: ".context/qa/cashback-options.png" });
+  await panel.getByRole("button", { name: "Cashback for Trip.com", exact: true }).click();
+  await expect(panel.locator(".portal-box")).toContainText("Manual estimate");
+  await expect(panel.locator(".portal-box a")).toHaveCount(0);
+  await expect(panel.locator(".portal-box")).toContainText("Different search country");
+  await select.selectOption("US");
+  await page.goto(page.url().replace("gl=US", "gl=JP"));
+  const market = panel.locator(".result").first();
+  if (!(await market.evaluate((el) => el.hasAttribute("open")))) await market.locator(".market-toggle").click();
+  await trip.click();
+  await expect(calc.locator("select")).toHaveValue("");
+  await expect(panel.locator(".portal-box")).toContainText("Different search country");
+  await panel.screenshot({ path: ".context/qa/cashback-abroad.png" });
+  await select.selectOption("off");
+  await expect(panel.locator(".portal-toggle")).toHaveCount(0);
+  await expect(winner).toBeVisible();
 });
 
 test("Traveloka calculator works without card setup or a backend", async ({ page }) => {
   await page.route("https://www.google.com/travel/flights/booking**", (route) =>
     route.fulfill({
       contentType: "text/html",
-      body: `<main><h2>Booking options</h2><a class="gN1nAc" href="https://example.org/travel"><span class="ogfYpf">Book with Traveloka</span><span aria-label="185 US dollars">$185</span></a></main>`,
+      body: `<main><h2>Booking options</h2><a class="gN1nAc" href="https://example.org/travel"><span class="ogfYpf">Book with Traveloka</span><p>First checked bag included</p><span aria-label="185 US dollars">$185</span></a></main>`,
     }),
   );
   await page.goto("https://www.google.com/travel/flights/booking?tfs=abc&curr=USD&gl=US");

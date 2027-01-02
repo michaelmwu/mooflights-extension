@@ -1,6 +1,7 @@
 import { type RewardEstimate, rewardUnit } from "../shared/cardRewards";
 import type { BookingOption } from "../shared/countryComparison";
 import { type FlightRate, portalUrl, scopes, sellers, storeFor } from "../shared/flightCashback";
+import { routeOffers } from "./portalRoute";
 import { money } from "./rewardComparison";
 
 function external(url: string, text: string) {
@@ -13,13 +14,16 @@ function eligibleStore(offer: BookingOption) {
   return store;
 }
 
-export function supportsCashback(offer: BookingOption) {
-  return Boolean(eligibleStore(offer));
-}
-
-export function cashbackButton(offer: BookingOption, estimate?: RewardEstimate, directCost?: number) {
+export function cashbackButton(
+  offer: BookingOption,
+  home: string,
+  country: string,
+  estimate?: RewardEstimate,
+  directCost?: number,
+) {
   const store = eligibleStore(offer);
-  if (!store) return "";
+  if (!store || home === "off") return "";
+  const label = home === "US" ? "US cashback" : "Cashback";
   const earned =
     estimate && estimate.count !== null
       ? `${estimate.count.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${rewardUnit(estimate.rule, estimate.count)} ≈`
@@ -27,7 +31,7 @@ export function cashbackButton(offer: BookingOption, estimate?: RewardEstimate, 
   const card = estimate
     ? `Card · ${earned}${money(estimate.value, offer.currency)}${estimate.fee ? ` +${money(estimate.fee, offer.currency)} FX` : ""} → ≈${money(estimate.cost, offer.currency)}`
     : "";
-  return ` <button type="button" class="portal-toggle" data-store="${store}" data-currency="${offer.currency}" data-price="${offer.price}" data-direct="${Number.isFinite(directCost) ? directCost : ""}" data-card="${card}" data-net="${estimate?.cost ?? ""}" aria-expanded="false" aria-label="US cashback for ${sellers[store]}" title="US cashback"><span>US cashback</span></button>`;
+  return ` <button type="button" class="portal-toggle" data-store="${store}" data-us="${home === "US"}" data-local="${home === country}" data-currency="${offer.currency}" data-price="${offer.price}" data-direct="${Number.isFinite(directCost) ? directCost : ""}" data-card="${card}" data-net="${estimate?.cost ?? ""}" aria-expanded="false" aria-label="${label} for ${sellers[store]}" title="${label}"><span>${label}</span></button>`;
 }
 
 function rateText(rate: FlightRate) {
@@ -47,15 +51,17 @@ async function openOffers(button: HTMLButtonElement, box: HTMLElement) {
     !Number.isFinite(Number(price))
   )
     return;
-  box.textContent = "Checking US flight offers…";
+  const us = button.dataset.us === "true";
+  box.textContent = "Checking flight offers…";
   const rates: FlightRate[] | null =
-    store === "travelokaus"
+    !us || store === "travelokaus"
       ? []
       : await chrome.runtime.sendMessage({ command: "loadFlightCashback" }).catch(() => null);
   if (!box.isConnected) return;
-  const offers = rates?.filter((r) => r.store === store) ?? [];
-  const source =
-    store === "travelokaus"
+  const { matches: offers, selected } = routeOffers(rates?.filter((r) => r.store === store) ?? [], location.href);
+  const source = !us
+    ? "Manual estimate"
+    : store === "travelokaus"
       ? external(portalUrl({ store, portal: "BeFrugal" }), "Check Traveloka US on BeFrugal")
       : external(`https://www.cashbackhubs.com/stores/${store}`, "CashbackHubs");
   const lines = offers
@@ -66,12 +72,15 @@ async function openOffers(button: HTMLButtonElement, box: HTMLElement) {
     .join("");
   const options = offers
     .filter((r) => r.unit === "percent")
-    .map((r) => `<option value="${r.amount}">${r.portal} · ${rateText(r)} · ${scopes[r.scope]}</option>`)
+    .map(
+      (r) =>
+        `<option value="${r.amount}">${r.portal} · ${rateText(r)}${offers.length > 1 ? ` · ${scopes[r.scope]}` : ""}</option>`,
+    )
     .join("");
   const date = offers[0]?.checked;
-  box.innerHTML = `<div class="portal-header"><strong>US portal offers</strong><span>${date ? `Checked ${date} · ` : ""}${source}</span></div>
-    ${lines || (store === "travelokaus" ? "" : rates ? "No verified flight rate." : "Rates unavailable.")}
-    <div>Check eligibility and activate one portal.</div>
+  box.innerHTML = `<div class="portal-header"><strong>${us ? "US portal offers" : "Portal cashback"}</strong><span>${date ? `Checked ${date} · ` : ""}${source}</span></div>
+    ${lines || (!us || store === "travelokaus" ? "" : rates ? "No verified flight rate." : "Rates unavailable.")}
+    <div>${button.dataset.local === "true" ? "Check eligibility and activate one portal." : "Different search country · Check that your portal covers this storefront."}</div>
     <div class="portal-calc">
     <select aria-label="Cashback calculation"><option value="">Fixed amount</option>${options}<option value="custom">Custom %</option></select>
     <label hidden>Rate (%) <input type="number" min="0" max="100" step="any" inputmode="decimal" class="portal-percent"></label>
@@ -86,6 +95,10 @@ async function openOffers(button: HTMLButtonElement, box: HTMLElement) {
   const label = box.querySelector("label span");
   if (!input || !output || !label || !mode || !custom?.parentElement) return;
   const rateLabel = custom.parentElement;
+  if (selected && button.dataset.local === "true") {
+    mode.value = String(selected.amount);
+    label.textContent = "Eligible fare";
+  }
   mode.addEventListener("change", () => {
     rateLabel.hidden = mode.value !== "custom";
     custom.value = "";
