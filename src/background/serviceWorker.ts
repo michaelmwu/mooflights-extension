@@ -1,4 +1,5 @@
 import { SETUP_HINT_KEY, SETUP_HINT_REVISION } from "../shared/setupHint";
+import { loadFlightCashback } from "./flightCashback";
 import { loadAgencyPolicies } from "./otaPolicies";
 import "../shared/firefoxChromeCompat";
 import {
@@ -328,6 +329,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
     return false;
   }
 
+  if (payload.command === "loadFlightCashback" && isGoogleFlightsSender(sender.tab?.url)) {
+    void loadFlightCashback()
+      .then(sendResponse)
+      .catch(() => sendResponse(null));
+    return true;
+  }
   if (payload.command === "loadAgencyPolicies") {
     void loadAgencyPolicies()
       .then(sendResponse)

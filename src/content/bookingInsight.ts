@@ -146,6 +146,22 @@ export function updateBookingInsight(
         .result[open]:has(.rewarded) .current-market {display:none}
         .tools:has(.reward-sort) .wide {padding-inline:5px}
       }
+      .portal-toggle {font-size:12px;white-space:nowrap;color:color-mix(in srgb,currentColor 75%,transparent);padding:1px 6px;border:0;background:var(--wash)}
+      @container(max-width:24rem){.portal-toggle span{display:none}.portal-toggle::after{content:"%"}}
+      .portal-toggle:hover,.portal-toggle[aria-expanded=true] {color:var(--accent);box-shadow:inset 0 0 0 1px currentColor}
+      .portal-box {grid-column:1/-1;min-width:0;background:var(--wash);margin:6px 0;padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.5;display:grid;gap:6px}
+      .portal-header,.portal-rate,.portal-calc {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+      .portal-header {justify-content:space-between}
+      .portal-rate {border-top:1px solid var(--line);padding-top:5px;font-size:13px}
+      .portal-box a {color:var(--accent)}
+      .portal-rate strong,.portal-calc output {margin-inline-start:auto;font-variant-numeric:tabular-nums;color:var(--lowest);font-size:14px;font-weight:600}
+      .portal-calc output:not(.saving) {color:inherit}
+      .portal-summary {display:flex;flex:1 0 100%;min-width:0;flex-wrap:wrap;align-items:center;gap:1px 8px;font-variant-numeric:tabular-nums;font-weight:500}
+      .portal-summary span:empty,.portal-summary output:empty,.portal-summary:has(span:empty):has(output:empty) {display:none}
+      .portal-summary output {font-size:12px;font-weight:500}
+      @container(max-width:40rem){.portal-summary output{margin-inline-start:0}}
+      .portal-calc input,.portal-calc select {font:inherit;color:inherit;background:transparent;border-radius:6px;border:1px solid var(--line);padding:4px 6px;max-width:100%}
+      .portal-calc input {width:7em}
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
       .fee-body {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;
         min-width:0;max-width:70ch;margin:3px 0 6px 12px;padding:4px 10px;border-inline-start:2px solid var(--line);
@@ -209,6 +225,15 @@ export function updateBookingInsight(
   updateContents(results, markup.results, samePage, root);
 }
 
+// Reuse the live calculator (including pending rate requests) only for the same quote.
+function calculatorKey(button: HTMLButtonElement) {
+  return JSON.stringify([
+    button.closest(".result")?.getAttribute("data-key"),
+    button.parentElement?.querySelector("a")?.href,
+    button.dataset,
+  ]);
+}
+
 function updateContents(content: Element, html: string, samePage: boolean, root: ShadowRoot): void {
   if (inlineMarkup.get(content) !== html) {
     const open = samePage
@@ -223,11 +248,29 @@ function updateContents(content: Element, html: string, samePage: boolean, root:
       active instanceof HTMLElement && (active.tagName === "SUMMARY" || active.tagName === "SELECT")
         ? active.tagName
         : null;
+    const calculators = new Map<string, HTMLElement>();
+    if (samePage) {
+      for (const box of content.querySelectorAll<HTMLElement>(".portal-box")) {
+        const button = box.closest(".offer")?.querySelector<HTMLButtonElement>(".portal-toggle");
+        if (button) calculators.set(calculatorKey(button), box);
+      }
+    }
     content.innerHTML = html;
     for (const item of content.querySelectorAll<HTMLDetailsElement>("details[data-key]")) {
       if (open.includes(item.dataset.key)) item.open = true;
       if (samePage && focusSelector && focusKey === item.dataset.key)
         item.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
+    }
+    if (calculators.size) {
+      for (const button of content.querySelectorAll<HTMLButtonElement>(".portal-toggle")) {
+        const key = calculatorKey(button);
+        const box = calculators.get(key);
+        if (!box) continue;
+        calculators.delete(key);
+        button.closest(".offer")?.append(box);
+        button.setAttribute("aria-expanded", "true");
+        if (active instanceof HTMLElement && box.contains(active)) active.focus({ preventScroll: true });
+      }
     }
     inlineMarkup.set(content, html);
   }
