@@ -1755,12 +1755,11 @@ function renderInlineBookingComparison(): void {
               option.bookingUrl && /^https?:\/\//i.test(option.bookingUrl)
                 ? `<a href="${escapeHtml(option.bookingUrl)}" target="_blank" rel="noopener noreferrer">${name}</a>`
                 : name;
-            const netCost = market?.estimates.get(option)?.cost;
-            const baseline =
-              netCost === undefined
-                ? Math.min(...directFares.filter((o) => o.currency === option.currency).map((o) => o.price))
-                : directCost;
-            const seller = sellerLink + cashbackButton(option, netCost, baseline);
+            const estimate = market?.estimates.get(option);
+            const baseline = !estimate
+              ? Math.min(...directFares.filter((o) => o.currency === option.currency).map((o) => o.price))
+              : directCost;
+            const seller = sellerLink + cashbackButton(option, estimate, baseline);
             const terms = result.country === local ? live.get(offerKey(option)) : undefined;
             const disclosure = terms?.length
               ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`

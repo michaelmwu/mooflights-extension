@@ -19,7 +19,7 @@ test("checks flight cashback only on request and calculates against eligible spe
         },
         at: Date.now(),
       },
-      mooFlightsCardRewards: { ...defaults, enabled: true },
+      mooFlightsCardRewards: { ...defaults, agency: { ...defaults.agency, unit: "miles" }, enabled: true },
     });
   }, DEFAULT_REWARDS);
   await page.route("https://www.google.com/travel/flights/booking**", (route) =>
@@ -38,11 +38,14 @@ test("checks flight cashback only on request and calculates against eligible spe
   await expect(panel.locator(".portal-toggle")).toHaveCount(2);
   await trip.click();
   const calc = panel.locator(".portal-calc");
+  await expect(calc.locator(".portal-summary span")).toHaveText("Card · 2,925 miles ≈$43.88 → ≈$931.12");
   await expect(calc.locator("output")).toBeEmpty();
   await calc.locator("select").selectOption("2");
   await calc.locator("input:visible").fill("800");
   await expect(calc.locator("output")).toContainText("≈$915.1");
+  await expect(calc.locator("output")).toContainText("Portal if paid · −$16.00");
   await expect(calc.locator("output")).toContainText("below direct");
+  expect(await calc.locator(".portal-summary").evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(22);
   await panel.screenshot({ path: ".context/qa/cashback.png" });
   await trip.click();
   await page.setViewportSize({ width: 420, height: 900 });
@@ -74,7 +77,7 @@ test("Traveloka calculator works without card setup or a backend", async ({ page
   const button = panel.getByRole("button", { name: "US cashback for Traveloka" });
   await button.click();
   await panel.getByLabel("Expected cashback").fill("5");
-  await expect(panel.locator(".portal-calc output")).toHaveText("After portal ≈$180.00");
+  await expect(panel.locator(".portal-calc output")).toHaveText("Portal if paid · −$5.00 → ≈$180.00");
   await button.click();
   await button.click();
   await expect(panel.getByLabel("Expected cashback")).toHaveValue("");

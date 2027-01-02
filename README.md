@@ -50,7 +50,7 @@ Expand a country in the Google Flights booking comparison and select **US cashba
 
 MooFlights shows dated flight offers from [CashbackHubs](https://www.cashbackhubs.com/) for BeFrugal, Rakuten and TopCashback when available. Check the US portal terms and the actual booking storefront, even when Google Flights displays USD. Open the portal to activate the offer yourself.
 
-Enter the expected cashback in the displayed currency, or choose a percentage and enter only the eligible fare. For Traveloka, check BeFrugal and enter your own rate. The preview includes configured card rewards when available. It leaves the fare ranking unchanged.
+Enter the expected cashback in the displayed currency, or choose a percentage and enter only the eligible fare. For Traveloka, check BeFrugal and enter your own rate. The preview separates the card-only estimate from the total if the portal pays. Portal cashback never changes the fare ranking.
 
 ![Flight cashback compared with booking direct](./docs/assets/flight-cashback.png)
 

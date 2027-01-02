@@ -157,6 +157,10 @@ export function updateBookingInsight(
       .portal-rate strong,.portal-calc output {margin-inline-start:auto;font-variant-numeric:tabular-nums;color:var(--lowest);font-size:14px;font-weight:600}
       .portal-calc output:not(.saving),.result:has(.portal-box) .reward-summary > summary strong,.result:has(.portal-box) .reward-total {color:inherit}
       .result:has(.portal-box) .reward-winner {background:transparent}
+      .portal-summary {display:flex;flex:1 0 100%;min-width:0;flex-wrap:wrap;align-items:center;gap:1px 8px;font-variant-numeric:tabular-nums;font-weight:500}
+      .portal-summary span:empty,.portal-summary output:empty,.portal-summary:has(span:empty):has(output:empty) {display:none}
+      .portal-summary output {font-size:12px;font-weight:500}
+      @container(max-width:40rem){.portal-summary output{margin-inline-start:0}}
       .portal-calc input,.portal-calc select {font:inherit;color:inherit;background:transparent;border-radius:6px;border:1px solid var(--line);padding:4px 6px;max-width:100%}
       .portal-calc input {width:7em}
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}

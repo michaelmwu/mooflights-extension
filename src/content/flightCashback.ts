@@ -1,3 +1,4 @@
+import { type RewardEstimate, rewardUnit } from "../shared/cardRewards";
 import type { BookingOption } from "../shared/countryComparison";
 import { type FlightRate, portalUrl, scopes, sellers, storeFor } from "../shared/flightCashback";
 import { money } from "./rewardComparison";
@@ -16,10 +17,17 @@ export function supportsCashback(offer: BookingOption) {
   return Boolean(eligibleStore(offer));
 }
 
-export function cashbackButton(offer: BookingOption, cost?: number, directCost?: number) {
+export function cashbackButton(offer: BookingOption, estimate?: RewardEstimate, directCost?: number) {
   const store = eligibleStore(offer);
   if (!store) return "";
-  return ` <button type="button" class="portal-toggle" data-store="${store}" data-currency="${offer.currency}" data-price="${offer.price}" data-direct="${Number.isFinite(directCost) ? directCost : ""}" data-net="${cost ?? ""}" aria-expanded="false" aria-label="US cashback for ${sellers[store]}" title="US cashback"><span>US cashback</span></button>`;
+  const earned =
+    estimate && estimate.count !== null
+      ? `${estimate.count.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${rewardUnit(estimate.rule, estimate.count)} ≈`
+      : "";
+  const card = estimate
+    ? `Card · ${earned}${money(estimate.value, offer.currency)}${estimate.fee ? ` +${money(estimate.fee, offer.currency)} FX` : ""} → ≈${money(estimate.cost, offer.currency)}`
+    : "";
+  return ` <button type="button" class="portal-toggle" data-store="${store}" data-currency="${offer.currency}" data-price="${offer.price}" data-direct="${Number.isFinite(directCost) ? directCost : ""}" data-card="${card}" data-net="${estimate?.cost ?? ""}" aria-expanded="false" aria-label="US cashback for ${sellers[store]}" title="US cashback"><span>US cashback</span></button>`;
 }
 
 function rateText(rate: FlightRate) {
@@ -63,12 +71,14 @@ async function openOffers(button: HTMLButtonElement, box: HTMLElement) {
   const date = offers[0]?.checked;
   box.innerHTML = `<div class="portal-header"><strong>US portal offers</strong><span>${date ? `Checked ${date} · ` : ""}${source}</span></div>
     ${lines || (store === "travelokaus" ? "" : rates ? "No verified flight rate." : "Rates unavailable.")}
-    <div>Activate through one portal. Check the storefront, fare and exclusions before booking.</div>
+    <div>Check eligibility and activate one portal.</div>
     <div class="portal-calc">
     <select aria-label="Cashback calculation"><option value="">Fixed amount</option>${options}<option value="custom">Custom %</option></select>
     <label hidden>Rate (%) <input type="number" min="0" max="100" step="any" inputmode="decimal" class="portal-percent"></label>
     <label><span>Expected cashback</span> (${currency}) <input type="number" min="0" max="${Number(price)}" step="any" inputmode="decimal" placeholder="0"></label>
-    <output aria-live="polite"></output></div>`;
+    <div class="portal-summary"><span></span><output aria-live="polite"></output></div></div>`;
+  const card = box.querySelector(".portal-summary span");
+  if (card) card.textContent = button.dataset.card ?? "";
   const input = box.querySelector<HTMLInputElement>("input:not(.portal-percent)");
   const custom = box.querySelector<HTMLInputElement>(".portal-percent");
   const mode = box.querySelector("select");
@@ -107,7 +117,7 @@ async function openOffers(button: HTMLButtonElement, box: HTMLElement) {
       : tied
         ? " · matches direct"
         : ` · ${difference} ${delta < 0 ? "below" : "above"} direct`;
-    output.textContent = `${net ? "After card + portal" : "After portal"} ≈${money(total, currency)}${comparison}`;
+    output.textContent = `Portal if paid · −${money(rebate, currency)} → ≈${money(total, currency)}${comparison}`;
   });
 }
 
