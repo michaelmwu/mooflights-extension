@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Page, Worker } from "@playwright/test";
+import { DEFAULT_REWARDS, REWARDS_KEY } from "../../src/shared/cardRewards";
 import { ticketDisclosures, visibleFareStatements } from "../../src/shared/ticketTerms";
 import { expect, test } from "./fixtures";
 import {
@@ -122,6 +123,35 @@ test("compares the selected itinerary across country markets and sellers inline"
   await expect(editor.locator("summary")).toBeVisible();
   await insight.locator(".headline").click();
   await expect(za).toBeVisible();
+});
+
+test("keeps after-rewards prices on collapsed country rows across comparison tabs", async ({
+  context,
+  page,
+  extensionServiceWorker,
+}) => {
+  await setGoogleFlightsCountries(extensionServiceWorker, ["ID", "MY", "JP"]);
+  await extensionServiceWorker.evaluate((settings) => chrome.storage.local.set(settings), {
+    [REWARDS_KEY]: { ...DEFAULT_REWARDS, enabled: true, agency: { ...DEFAULT_REWARDS.agency, cents: 1.9 } },
+  });
+  await routeGoogleFlightsBookingFixtures(context);
+  await page.goto("https://www.google.com/travel/flights/booking?tfs=e2e-fixture&gl=ID&curr=USD");
+  await page.addStyleTag({
+    content:
+      "main{max-width:810px;margin:auto;font:16px Arial;color:#202124} .gN1nAc{display:block;border:1px solid #dadce0;color:inherit}",
+  });
+  const panel = page.locator("main #mooflights-booking-insight");
+  await panel.getByRole("button", { name: "Compare", exact: true }).click();
+  for (const [country, price] of [
+    ["MY", "≈$137.68"],
+    ["JP", "≈$138.62"],
+    ["ID", "≈$139.56"],
+  ]) {
+    const row = panel.locator(`[data-key="market:${country}"]`);
+    await expect(row.locator(".net-price")).toHaveText(price, { timeout: 15000 });
+    await expect(row.locator(".reward-total").first()).toHaveText(price);
+  }
+  await panel.screenshot({ path: ".context/qa/card-reward-countries.png" });
 });
 
 for (const tied of [true, false]) {
@@ -1225,6 +1255,8 @@ function googleFlightsCountryFixture(
   country: string,
   tieFixture = false,
 ): { cheapest: number; direct: number; provider: string } {
+  if (["ID", "MY", "JP"].includes(country))
+    return { cheapest: country === "MY" ? 146 : country === "JP" ? 147 : 148, direct: 179, provider: "Agoda" };
   if (country === "CA") return { cheapest: 900, direct: 1120, provider: "Canada Deals" };
   if (tieFixture && country === "ZA") return { cheapest: 950, direct: 1300, provider: "South Africa Deals" };
   if (country === "ZA") return { cheapest: 870, direct: 1300, provider: "South Africa Deals" };

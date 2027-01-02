@@ -65,7 +65,7 @@ test("compares cash and effective fares with saved presets and an airline overri
   await panel.screenshot({ path: ".context/qa/card-reward-details.png" });
   await market.getByText("Details").click();
   await panel.getByLabel("Sort by").selectOption("cost");
-  await expect(market.locator(".offer").first()).toContainText("Amex Platinum");
+  await expect(market.locator(".offer").first()).toContainText("5,000 MR");
   await expect(market.locator(".market-price")).toContainText("$925.00");
   await panel.getByLabel("Sort by").blur();
   await page.mouse.move(0, 0);
@@ -73,7 +73,19 @@ test("compares cash and effective fares with saved presets and an airline overri
   const estimates = page.locator(".gN1nAc .mooflights-net");
   await expect(estimates.first()).toContainText("$931.12");
   await expect(estimates.last()).toContainText("$925.00");
+  await expect(estimates.first()).toContainText("2,925 UR");
+  await expect(estimates.last()).toContainText("5,000 MR");
+  await expect(estimates.last()).toHaveAttribute("title", /Amex Platinum · 5× · 5,000 MR ×/);
   await page.locator("main").screenshot({ path: ".context/qa/card-reward-native.png" });
+  const points = section.getByLabel("Show points and miles beside fares");
+  await points.uncheck();
+  await expect(estimates.last()).toHaveText("→ ≈$925.00");
+  await expect(market.locator(".offer").first()).toContainText("Amex Platinum");
+  await expect(section.getByText("Saved locally")).toBeVisible();
+  await options.reload();
+  await expect(points).not.toBeChecked();
+  await points.check();
+  await expect(estimates.last()).toContainText("5,000 MR");
 
   await options.reload();
   await expect(rules.first().locator("summary")).toContainText("Amex Platinum");
@@ -83,6 +95,7 @@ test("compares cash and effective fares with saved presets and an airline overri
   await override.getByLabel("Earn as").selectOption("cash");
   await override.getByLabel("Cash back %").fill("2");
   await expect(market.locator(".reward-summary")).toContainText("Trip.com saves ≈$48.88");
+  await expect(estimates.last()).toHaveText("→ ≈$980.00");
   await extensionServiceWorker.evaluate(async () =>
     chrome.storage.local.set({
       muTravelUsdCurrencyRates: { base: "USD", rates: { USD: 1, JPY: 150 }, fetchedAt: Date.now(), source: "fixture" },
@@ -96,6 +109,7 @@ test("compares cash and effective fares with saved presets and an airline overri
   await override.getByLabel("US ¢ / mile").fill("1");
   await override.getByLabel("Label (optional)").fill("ANA card");
   await expect(market.locator(".reward-math")).toContainText("6,750 miles");
+  await expect(estimates.last().locator(".points")).toHaveText("· 6,750 miles");
   await expect(section.getByText("Saved locally")).toBeVisible();
   await section.screenshot({ path: ".context/qa/card-reward-editor.png" });
   await override.locator("summary").click();
@@ -103,6 +117,7 @@ test("compares cash and effective fares with saved presets and an airline overri
   await options.mouse.move(0, 0);
   await section.screenshot({ path: ".context/qa/card-reward-rules.png" });
   await page.setViewportSize({ width: 390, height: 840 });
+  await expect(estimates.last().locator(".points")).toBeHidden();
   await expect.poll(() => panel.locator("section").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await panel.screenshot({ path: ".context/qa/card-reward-narrow.png" });
   for (const width of [320, 390, 640, 720, 840]) {
@@ -120,7 +135,7 @@ test("compares cash and effective fares with saved presets and an airline overri
   await override.locator("summary").click();
   await override.getByText("Remove", { exact: true }).click();
   await expect(market.locator(".reward-summary")).toContainText("ANA direct saves ≈$6.12");
-  await section.getByRole("checkbox").uncheck();
+  await section.getByLabel("Show on Google Flights").uncheck();
   await expect(estimates).toHaveCount(0);
   await expect(panel.locator(".reward-sort")).toHaveCount(0);
 });
@@ -180,6 +195,13 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   await expect(page.locator(".mooflights-net").last()).toContainText("$945.00");
   await charge.blur();
   await panel.screenshot({ path: ".context/qa/card-reward-fees.png" });
+  const showPoints = section.getByLabel("Show points and miles beside fares");
+  await showPoints.uncheck();
+  await expect(page.locator(".mooflights-net").last()).toHaveText("→ ≈$945.00");
+  await expect(charge).toHaveValue("foreign");
+  await showPoints.check();
+  await expect(page.locator(".mooflights-net").last()).toContainText("ANA miles");
+  await expect(charge).toHaveValue("foreign");
   await charge.selectOption("local");
   await expect(panel.locator(".offer").last()).toContainText("$910.00");
   await charge.selectOption("foreign");

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { estimateReward, rewardRule, validRewards, withPresetFees } from "../shared/cardRewards";
-import { examples, markets } from "./rewardPresets";
+import { examples, markets } from "../shared/rewardPresets";
 
 it.each(Object.keys(markets))("builds editable %s examples with offline domestic values", (currency) => {
   const settings = examples(currency);
