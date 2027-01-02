@@ -52,7 +52,7 @@
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
-    "rimraf": "^6.1.2",
+    "rimraf": "^6.1.6",
     "typescript": "^7.0.2",
     "vite": "^8.2.2",
     "vitest": "^4.1.11"
