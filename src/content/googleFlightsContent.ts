@@ -1754,7 +1754,7 @@ function renderInlineBookingComparison(): void {
               ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`
               : "";
             const winner = market?.comparison && market.comparison.difference !== 0 && option === market.sorted[0];
-            return `<div class="offer${winner ? " reward-winner" : ""}"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${market ? rewardDetail(option, market.estimates.get(option), escapeHtml) : ""}${disclosure}</div>`;
+            return `<div class="offer${winner ? " reward-winner" : ""}"><span>${seller}${option.isDirect ? ` <small>${escapeHtml(translate("direct"))}</small>` : ""}</span><b>${escapeHtml(option.priceText)}</b>${option.isDirect ? "" : agencyPolicyDetails(option.provider, result.country)}${market ? rewardDetail(option, market.estimates.get(option), escapeHtml, cardRewards.showPoints) : ""}${disclosure}</div>`;
           })
           .join("");
         const countryLink = /^https?:\/\//i.test(result.url) ? escapeHtml(result.url) : "";

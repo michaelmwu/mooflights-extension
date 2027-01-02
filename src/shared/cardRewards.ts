@@ -19,6 +19,7 @@ export type RewardRule = {
 
 export type CardRewards = {
   enabled: boolean;
+  showPoints?: boolean;
   direct: RewardRule;
   agency: RewardRule;
   overrides: { id: string; airline: string; rule: RewardRule }[];
@@ -108,6 +109,7 @@ export function validRewards(value: unknown): value is CardRewards {
   const seen = new Set<string>();
   return (
     typeof settings.enabled === "boolean" &&
+    (settings.showPoints === undefined || typeof settings.showPoints === "boolean") &&
     isRule(settings.direct) &&
     isRule(settings.agency) &&
     Array.isArray(settings.overrides) &&

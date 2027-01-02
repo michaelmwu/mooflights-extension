@@ -13,10 +13,9 @@ import {
   withPresetFees,
 } from "../shared/cardRewards";
 import carriers from "../shared/data/mileage-carriers.json";
+import { examples, markets, presetRule } from "../shared/rewardPresets";
 import { setupText } from "../shared/setupHint";
 import type { AppLanguage } from "../shared/types";
-
-import { examples, markets, presetRule } from "./rewardPresets";
 
 function MarketSelect({ currency, choose }: { currency: string; choose: (currency: string) => void }) {
   return (
@@ -417,6 +416,16 @@ export function CardRewardsSettings({ language }: { language: AppLanguage }) {
                 >
                   + Add airline
                 </button>
+              )}
+              {draft.enabled && (
+                <label className="reward-toggle">
+                  <input
+                    type="checkbox"
+                    checked={draft.showPoints !== false}
+                    onChange={(e) => edit({ showPoints: e.target.checked })}
+                  />
+                  Show points and miles beside fares
+                </label>
               )}
               <div className="reward-status">
                 {status === "error" && (

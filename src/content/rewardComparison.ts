@@ -11,6 +11,8 @@ import {
 } from "../shared/cardRewards";
 import type { BookingOption, CountryResult } from "../shared/countryComparison";
 
+import { markets } from "../shared/rewardPresets";
+
 const formats = new Map<string, Intl.NumberFormat>();
 export function money(amount: number, currency: string) {
   let format = formats.get(currency);
@@ -21,22 +23,37 @@ export function money(amount: number, currency: string) {
   return format.format(amount);
 }
 
+function rewardDisplay({ rule, count, rate, fee }: RewardEstimate) {
+  const market = markets[rule.currency];
+  const preset = market?.unit === rule.unit && market.cards.find((card) => card.name === rule.label);
+  const unit = preset ? preset.shortUnit : rule.unit === "points" ? "pts" : "miles";
+  const points = count === null ? "" : `${count.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${unit}`;
+  const earn =
+    count === null
+      ? `${rate}% cash back`
+      : rule.currency === "USD" && rule.spend === 1
+        ? `${rate}×`
+        : `${rate} ${rewardUnit(rule, rate)} / ${rule.spend} ${rule.currency}`;
+  const details = [rule.label, earn, points && `${points} × ${displayPointValue(rule)}`].filter(Boolean).join(" · ");
+  return {
+    points,
+    details,
+    original: [rule.label, earn].filter(Boolean).join(" · "),
+    fx: fee ? `FX +${rule.feePercent}% · ` : "",
+  };
+}
+
 export function rewardDetail(
   offer: BookingOption,
   estimate: RewardEstimate | undefined,
   escapeText: (text: string) => string,
+  showPoints = true,
 ) {
   if (!estimate) return '<small class="reward-detail">Estimate unavailable</small>';
-  const { rule, cost, rate: earn, fee } = estimate;
-  const rate =
-    rule.unit === "cash"
-      ? `${earn}%`
-      : rule.currency === "USD" && rule.spend === 1
-        ? `${earn}×`
-        : `${earn} ${rewardUnit(rule, earn)} / ${rule.spend} ${rule.currency}`;
-  const label = rule.label ? `${escapeText(rule.label)} · ` : "";
-  return `<small class="reward-detail">${fee ? `FX +${rule.feePercent}% · ` : ""}${label}${rate}</small>
-    <strong class="reward-total" aria-label="After rewards ≈${money(cost, offer.currency)}">≈${money(cost, offer.currency)}</strong>`;
+  const { points, details, original, fx } = rewardDisplay(estimate);
+  const amount = money(estimate.cost, offer.currency);
+  return `<small class="reward-detail" title="${escapeText(details)}">${escapeText(fx + ((showPoints && points) || original))}</small>
+    <strong class="reward-total" aria-label="After rewards ≈${amount}">≈${amount}</strong>`;
 }
 
 export const chargeKey = (country: string, offer: BookingOption) =>
@@ -66,25 +83,30 @@ export function annotatePrice(
     host = document.createElement("span");
     host.className = "mooflights-net";
     const root = host.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>:host{display:inline-block;white-space:nowrap;margin-inline-start:8px;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;color:var(--gm3-sys-color-primary,#1967d2)}@media(prefers-color-scheme:dark){:host{color:var(--gm3-sys-color-primary,#a8c7fa)}}@media(max-width:480px){:host{margin-inline-start:4px}}</style><span></span>`;
+    root.innerHTML = `<style>:host{display:inline-block;white-space:nowrap;margin-inline-start:8px;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;color:var(--gm3-sys-color-primary,#1967d2)}@media(prefers-color-scheme:dark){:host{color:var(--gm3-sys-color-primary,#a8c7fa)}}@media(max-width:480px){:host{margin-inline-start:4px}}.points{opacity:.85}@media(max-width:640px){.points{display:none}}</style><span><span class="points"></span><span class="net"></span></span>`;
     price.append(host);
   }
   const amount = money(result.cost, offer.currency);
+  const { points, details } = rewardDisplay(result);
   const title = [
     offer.isDirect ? "Airline direct" : "Agency",
-    rule.label,
+    details,
     `−${money(result.value, offer.currency)} rewards`,
     result.fee ? `+${money(result.fee, offer.currency)} FX fee` : chargeScenarios(offer, rule, rates, charge),
     `≈${amount} after rewards`,
   ]
     .filter(Boolean)
     .join(" · ");
-  if (host.title !== title) {
-    host.title = title;
-    const text = host.shadowRoot?.querySelector("span");
-    if (text) {
-      text.textContent = `→ ≈${amount}`;
-      text.setAttribute("aria-label", title);
+  const root = host.shadowRoot;
+  if (root) {
+    const earned = root.querySelector(".points");
+    const label = points && settings.showPoints !== false ? `· ${points} ` : "";
+    if (earned && earned.textContent !== label) earned.textContent = label;
+    if (host.title !== title) {
+      host.title = title;
+      root.querySelector("span")?.setAttribute("aria-label", title);
+      const net = root.querySelector(".net");
+      if (net) net.textContent = `→ ≈${amount}`;
     }
   }
   return host;
