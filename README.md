@@ -44,6 +44,16 @@ For rules with foreign rates or fees, use **Details** to confirm whether each se
 
 ![Direct and agency fares after card rewards](./docs/assets/card-reward-comparison.png)
 
+### Check US flight cashback
+
+Expand a country in the Google Flights booking comparison and select **US cashback** beside a supported agency. On very small screens the button reads **%**. Card setup is optional.
+
+MooFlights shows dated flight offers from [CashbackHubs](https://www.cashbackhubs.com/) for BeFrugal, Rakuten and TopCashback when available. Check the US portal terms and the actual booking storefront, even when Google Flights displays USD. Open the portal to activate the offer yourself.
+
+Enter the expected cashback in the displayed currency, or choose a percentage and enter only the eligible fare. For Traveloka, check BeFrugal and enter your own rate. The preview includes configured card rewards when available. It leaves the fare ranking unchanged.
+
+![Flight cashback compared with booking direct](./docs/assets/flight-cashback.png)
+
 ## ITA Matrix Mileage Earnings
 
 On ITA Matrix itinerary pages, the extension estimates mileage earning from the captured booking class, fare, and local earning snapshot. Revenue-based programs can use FX estimates when ITA prices the fare in a non-USD currency.

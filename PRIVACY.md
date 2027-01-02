@@ -52,6 +52,11 @@ Signing out clears the local credentials and attempts to revoke the server crede
 
 ## Network Requests And Sharing
 
+- Opening US cashback can download the entire public flight offer catalog from app.mooflights.com. The request
+  exposes ordinary network metadata such as your IP address. It omits credentials, the referring page, itinerary,
+  seller and calculator inputs. Rates are cached locally and checked for freshness before use. Calculations run
+  on the page. Portal and source links open only when selected and are subject to those sites’ privacy policies.
+
 Moo Account sign-in does not send itinerary details, booking options, searches, prices, or local settings to Mu Travel
 servers. Authentication and any separately consented Community Intelligence contribution are independent features.
 

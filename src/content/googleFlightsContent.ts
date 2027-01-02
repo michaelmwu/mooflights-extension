@@ -11,6 +11,7 @@ import type { AgencyPolicy } from "../shared/otaPolicies";
 import { globalPrivacyControl } from "../shared/privacy";
 import { claimSetupHint, setupText } from "../shared/setupHint";
 import { BOOKING_INSIGHT_ID, removeBookingInsight, updateBookingInsight } from "./bookingInsight";
+import { cashbackButton, installCashback, supportsCashback } from "./flightCashback";
 import { annotatePrice, chargeKey, rewardDetail, rewardMarkets, money as rewardMoney } from "./rewardComparison";
 import "../shared/firefoxChromeCompat";
 import type { PreviewEvent } from "../shared/analytics";
@@ -1653,6 +1654,7 @@ function renderInlineBookingComparison(): void {
         <div class="presets">${(["country-recommended", "country-all", "country-clear"] as const).map((val, i) => `<button data-action="${val}" ${disabled}>${escapeHtml(translate((["recommended", "allUseful", "clear"] as const)[i]))}</button>`).join("")}</div></div></details>`;
       const local = currentCountryCode();
       const live = new Map<string, string[]>();
+      let hasCashback = false;
       const offerKey = (offer: CountryResult["options"][number]) =>
         JSON.stringify([offer.provider, offer.currency, offer.price, offer.bookingUrl ?? ""]);
       const stale = new Set(document.querySelectorAll<HTMLElement>(".mooflights-net"));
@@ -1663,6 +1665,7 @@ function renderInlineBookingComparison(): void {
           price = el;
         });
         if (!option) continue;
+        hasCashback ||= supportsCashback(option);
         if (price && cardRewards.enabled) {
           const host = annotatePrice(price, option, cardRewards, rewardRates, charges.get(chargeKey(local, option)));
           if (host) stale.delete(host);
@@ -1673,7 +1676,8 @@ function renderInlineBookingComparison(): void {
       for (const host of stale) host.remove();
       // A live disclosure is useful even before the first country comparison.
       const source = [...state.results];
-      const hasLiveContent = (cardRewards.enabled && live.size > 0) || [...live.values()].some((terms) => terms.length);
+      const hasLiveContent =
+        hasCashback || (cardRewards.enabled && live.size > 0) || [...live.values()].some((terms) => terms.length);
       if (
         (!source.length && hasLiveContent) ||
         (source.length && isRealCountryCode(local) && !source.some((r) => r.country === local))
@@ -1742,13 +1746,21 @@ function renderInlineBookingComparison(): void {
       const markets = [...visible, ...ordered.slice(visibleCount)].map((result) => {
         const best = result.cheapest;
         const market = rewards?.byCountry.get(result.country);
+        const directCost = market?.comparison ? market.cost(market.comparison.direct) : undefined;
+        const directFares = result.options.filter((offer) => offer.isDirect);
         const offers = result.options
           .map((option) => {
             const name = escapeHtml(option.provider);
-            const seller =
+            const sellerLink =
               option.bookingUrl && /^https?:\/\//i.test(option.bookingUrl)
                 ? `<a href="${escapeHtml(option.bookingUrl)}" target="_blank" rel="noopener noreferrer">${name}</a>`
                 : name;
+            const netCost = market?.estimates.get(option)?.cost;
+            const baseline =
+              netCost === undefined
+                ? Math.min(...directFares.filter((o) => o.currency === option.currency).map((o) => o.price))
+                : directCost;
+            const seller = sellerLink + cashbackButton(option, netCost, baseline);
             const terms = result.country === local ? live.get(offerKey(option)) : undefined;
             const disclosure = terms?.length
               ? `<div class="ticket-terms"><small>${escapeHtml(translate("ticketQuote"))}</small> ${terms.map(escapeHtml).join(" · ")}</div>`
@@ -1790,6 +1802,7 @@ function renderInlineBookingComparison(): void {
     },
     (root) => {
       installPanelDelegates(root);
+      installCashback(root);
       root.addEventListener("change", (event) => {
         const input = event.target;
         if (input instanceof HTMLSelectElement && input.dataset.charge) {

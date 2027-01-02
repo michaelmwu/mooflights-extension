@@ -146,6 +146,19 @@ export function updateBookingInsight(
         .result[open]:has(.rewarded) .current-market {display:none}
         .tools:has(.reward-sort) .wide {padding-inline:5px}
       }
+      .portal-toggle {font-size:12px;white-space:nowrap;color:var(--accent);padding:1px 6px;border:0;background:var(--wash)}
+      @container(max-width:24rem){.portal-toggle span{display:none}.portal-toggle::after{content:"%"}}
+      .portal-toggle[aria-expanded=true] {box-shadow:inset 0 0 0 1px currentColor}
+      .portal-box {grid-column:1/-1;min-width:0;background:var(--wash);margin:6px 0;padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.5;display:grid;gap:6px}
+      .portal-header,.portal-rate,.portal-calc {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+      .portal-header {justify-content:space-between}
+      .portal-rate {border-top:1px solid var(--line);padding-top:5px;font-size:13px}
+      .portal-box a {color:var(--accent)}
+      .portal-rate strong,.portal-calc output {margin-inline-start:auto;font-variant-numeric:tabular-nums;color:var(--lowest);font-size:14px;font-weight:600}
+      .portal-calc output:not(.saving),.result:has(.portal-box) .reward-summary > summary strong,.result:has(.portal-box) .reward-total {color:inherit}
+      .result:has(.portal-box) .reward-winner {background:transparent}
+      .portal-calc input,.portal-calc select {font:inherit;color:inherit;background:transparent;border-radius:6px;border:1px solid var(--line);padding:4px 6px;max-width:100%}
+      .portal-calc input {width:7em}
       .ticket-terms {grid-column:1/-1;padding-block:2px;font-size:12px}
       .fee-body {grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;
         min-width:0;max-width:70ch;margin:3px 0 6px 12px;padding:4px 10px;border-inline-start:2px solid var(--line);
