@@ -12,9 +12,8 @@ import {
   valueUnit,
   withPresetFees,
 } from "../shared/cardRewards";
+import { PORTAL_HOME_KEY, portalCountries, portalHome } from "../shared/cashbackPreferences";
 import carriers from "../shared/data/mileage-carriers.json";
-import { PORTAL_HOME_KEY, portalHome } from "../shared/flightCashback";
-import { googleFlightsAvailableCountryOptions } from "../shared/googleFlightsCountries";
 import { setupText } from "../shared/setupHint";
 import type { AppLanguage } from "../shared/types";
 
@@ -471,7 +470,7 @@ export function CardRewardsSettings({ language }: { language: AppLanguage }) {
         >
           <option value="auto">Auto · {automatic || "Manual rates"}</option>
           <option value="off">Off</option>
-          {googleFlightsAvailableCountryOptions(language).map(({ code, label }) => (
+          {portalCountries(language).map(({ code, label }) => (
             <option key={code} value={code}>
               {label}
             </option>

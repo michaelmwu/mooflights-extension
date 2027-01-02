@@ -6,8 +6,8 @@ import {
   validRewards,
   withPresetFees,
 } from "../shared/cardRewards";
+import { PORTAL_HOME_KEY, portalHome } from "../shared/cashbackPreferences";
 import { loadUsdCurrencyRates } from "../shared/currencyRates";
-import { PORTAL_HOME_KEY, portalHome } from "../shared/flightCashback";
 import type { AgencyPolicy } from "../shared/otaPolicies";
 import { globalPrivacyControl } from "../shared/privacy";
 import { claimSetupHint, setupText } from "../shared/setupHint";

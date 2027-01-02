@@ -1,4 +1,5 @@
-import { type FlightRate, portalHome } from "../shared/flightCashback";
+import { portalHome } from "../shared/cashbackPreferences";
+import type { FlightRate } from "../shared/flightCashback";
 import { routeOffers, routeScope } from "./portalRoute";
 
 const leg = (origin: string, destination: string) => ({
