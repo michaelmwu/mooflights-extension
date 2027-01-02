@@ -83,13 +83,13 @@ test("persists Google Flights country settings from the options page", async ({ 
   await page.getByRole("button", { name: "Add" }).click();
 
   await expect(page.getByText("Saved")).toBeVisible();
-  await expect(page.getByText("France")).toBeVisible();
+  await expect(page.locator(".country-chip").filter({ hasText: "France" })).toBeVisible();
 
   await page.reload();
 
-  await expect(page.getByText("France")).toBeVisible();
+  await expect(page.locator(".country-chip").filter({ hasText: "France" })).toBeVisible();
   await page.getByRole("button", { name: "Remove FR" }).click();
-  await expect(page.getByText("France")).toBeHidden();
+  await expect(page.locator(".country-chip").filter({ hasText: "France" })).toBeHidden();
 });
 
 test("bundles the Travel With Moo directory in Options", async ({ openExtensionPage }) => {

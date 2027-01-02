@@ -54,7 +54,14 @@ test("checks flight cashback only on request and calculates against eligible spe
   await expect(calc.locator("output")).toContainText("below direct");
   expect(await calc.locator(".portal-summary").evaluate((el) => el.clientHeight)).toBeLessThanOrEqual(22);
   await panel.screenshot({ path: ".context/qa/cashback.png" });
+  await panel.getByLabel("Sort by").selectOption("cost");
+  await expect(panel.locator(".offer").first()).toContainText("ANA");
+  await expect(trip).toHaveAttribute("aria-expanded", "true");
+  await expect(calc.locator("input:visible")).toHaveValue("800");
+  await expect(calc.locator("output")).toContainText("below direct");
+  await panel.getByLabel("Sort by").selectOption("cash");
   await trip.click();
+  await expect(calc).toHaveCount(0);
   await page.setViewportSize({ width: 420, height: 900 });
   await panel.getByRole("button", { name: "US cashback for Traveloka" }).click();
   await expect(panel.locator(".portal-box a")).toHaveAttribute("href", "https://www.befrugal.com/store/travelokaus/");

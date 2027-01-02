@@ -225,6 +225,15 @@ export function updateBookingInsight(
   updateContents(results, markup.results, samePage, root);
 }
 
+// Reuse the live calculator (including pending rate requests) only for the same quote.
+function calculatorKey(button: HTMLButtonElement) {
+  return JSON.stringify([
+    button.closest(".result")?.getAttribute("data-key"),
+    button.parentElement?.querySelector("a")?.href,
+    button.dataset,
+  ]);
+}
+
 function updateContents(content: Element, html: string, samePage: boolean, root: ShadowRoot): void {
   if (inlineMarkup.get(content) !== html) {
     const open = samePage
@@ -239,11 +248,29 @@ function updateContents(content: Element, html: string, samePage: boolean, root:
       active instanceof HTMLElement && (active.tagName === "SUMMARY" || active.tagName === "SELECT")
         ? active.tagName
         : null;
+    const calculators = new Map<string, HTMLElement>();
+    if (samePage) {
+      for (const box of content.querySelectorAll<HTMLElement>(".portal-box")) {
+        const button = box.closest(".offer")?.querySelector<HTMLButtonElement>(".portal-toggle");
+        if (button) calculators.set(calculatorKey(button), box);
+      }
+    }
     content.innerHTML = html;
     for (const item of content.querySelectorAll<HTMLDetailsElement>("details[data-key]")) {
       if (open.includes(item.dataset.key)) item.open = true;
       if (samePage && focusSelector && focusKey === item.dataset.key)
         item.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
+    }
+    if (calculators.size) {
+      for (const button of content.querySelectorAll<HTMLButtonElement>(".portal-toggle")) {
+        const key = calculatorKey(button);
+        const box = calculators.get(key);
+        if (!box) continue;
+        calculators.delete(key);
+        button.closest(".offer")?.append(box);
+        button.setAttribute("aria-expanded", "true");
+        if (active instanceof HTMLElement && box.contains(active)) active.focus({ preventScroll: true });
+      }
     }
     inlineMarkup.set(content, html);
   }
