@@ -133,8 +133,13 @@ export function rewardMarkets(
   const effective = sortable && sortByCost;
   const display = results.map((result) => {
     const market = byCountry.get(result.country);
-    if (!effective || !market) return result;
-    return { ...result, options: market.sorted, cheapest: market.sorted[0] };
+    if (effective && market) return { ...result, options: market.sorted, cheapest: market.sorted[0] };
+    // Chrome messages and cache reads can deserialize cheapest separately from
+    // options. Use the matching row so the summary shares its reward estimate.
+    if (!result.cheapest) return result;
+    const key = chargeKey(result.country, result.cheapest);
+    const cheapest = result.options.find((offer) => chargeKey(result.country, offer) === key);
+    return cheapest ? { ...result, cheapest } : result;
   });
   function score(result: CountryResult) {
     if (!result.cheapest) return Infinity;
