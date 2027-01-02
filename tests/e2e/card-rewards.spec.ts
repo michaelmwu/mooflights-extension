@@ -195,6 +195,13 @@ test("offers regional setup, keeps fees opt-in and remembers dismissal", async (
   await expect(page.locator(".mooflights-net").last()).toContainText("$945.00");
   await charge.blur();
   await panel.screenshot({ path: ".context/qa/card-reward-fees.png" });
+  const showPoints = section.getByLabel("Show points and miles beside fares");
+  await showPoints.uncheck();
+  await expect(page.locator(".mooflights-net").last()).toHaveText("→ ≈$945.00");
+  await expect(charge).toHaveValue("foreign");
+  await showPoints.check();
+  await expect(page.locator(".mooflights-net").last()).toContainText("ANA miles");
+  await expect(charge).toHaveValue("foreign");
   await charge.selectOption("local");
   await expect(panel.locator(".offer").last()).toContainText("$910.00");
   await charge.selectOption("foreign");

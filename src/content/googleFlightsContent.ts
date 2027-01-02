@@ -1,4 +1,5 @@
 import {
+  type CardRewards,
   type Charge,
   DEFAULT_REWARDS,
   REWARDS_KEY,
@@ -184,9 +185,14 @@ let rewardRates: Record<string, number> = {};
 let requestedRewardRates = false;
 let sortByRewardCost = false;
 
+function rewardRulesKey({ enabled, direct, agency, overrides }: CardRewards) {
+  return JSON.stringify([enabled, direct, agency, overrides]);
+}
+
 function applyRewards(value: unknown) {
-  charges.clear();
-  cardRewards = validRewards(value) ? withPresetFees(value) : DEFAULT_REWARDS;
+  const next = validRewards(value) ? withPresetFees(value) : DEFAULT_REWARDS;
+  if (charges.size && rewardRulesKey(cardRewards) !== rewardRulesKey(next)) charges.clear();
+  cardRewards = next;
   if (!cardRewards.enabled) sortByRewardCost = false;
 }
 
